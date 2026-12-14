@@ -52,6 +52,8 @@ const SUITES = [
   ["e2e-backoff.mjs", "--phone"],
   ["e2e-repeat.mjs"],
   ["e2e-repeat.mjs", "--phone"],
+  ["e2e-plan-day.mjs"],
+  ["e2e-plan-day.mjs", "--phone"],
 ];
 const SUITE_TIMEOUT_MS = 8 * 60 * 1000;
 
