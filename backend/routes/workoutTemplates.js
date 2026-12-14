@@ -72,7 +72,8 @@ router.post("/:id/apply", async (req, res) => {
             weight: set.weight,
             reps: set.reps,
             rpe: set.rpe,
-            isDone,
+            // A set saved from a plan without a weight stays a plan, even on a day gone by.
+            isDone: isDone && set.weight !== null,
           })),
         },
       },

@@ -233,3 +233,25 @@ describe("the day kept on the phone", () => {
     expect(keptWorkout("2026-11-16")).toBeNull();
   });
 });
+
+describe("a plan without a weight, without a connection", () => {
+  it("keeps a planned set's empty weight as none, like the server", () => {
+    const planned = localSet(bench, { weight: "", reps: "8", rpe: "", isDone: false }, -1, NOW);
+    expect([planned.weight, planned.reps, planned.isDone]).toEqual([null, 8, false]);
+    expect(localSetChange(set(1, { isDone: false }), { weight: "" }, NOW).weight).toBeNull();
+  });
+
+  it("makes a workout a plan only when asked to", () => {
+    expect(localWorkout("2026-11-20", -1).isPlan).toBe(false);
+    expect(localWorkout("2026-11-20", -1, true).isPlan).toBe(true);
+  });
+
+  it("loads a program day's set without a weight as a plan, even when sent as done", () => {
+    let next = 0;
+    const newId = () => --next;
+    const day = [{ name: "Zgibovi", sets: [{ weight: null, reps: 8, isDone: true }] }];
+    const { answer } = localProgramDay(workout, null, day, newId);
+    const pullUp = answer.exercises.find((exercise) => exercise.name === "Zgibovi");
+    expect(pullUp.sets.map((s) => [s.weight, s.isDone])).toEqual([[null, false]]);
+  });
+});

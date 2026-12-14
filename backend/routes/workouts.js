@@ -8,9 +8,12 @@ const {
   parseYearMonth,
   parseSet,
   parseSetChange,
+  parseBoolean,
+  refuseDoneWithoutWeight,
   parseOptionalDateTime,
 } = require("../utils/validate");
 const { DONE_SET, TRAINED_WORKOUT } = require("../utils/doneSets");
+const { HttpError } = require("../utils/errorHandler");
 
 const RANGE_GETTERS = { month: getMonthRange, year: getYearRange };
 // The most workouts /trained answers with.
@@ -92,12 +95,43 @@ router.get("/month", async (req, res) => {
   res.json(workouts);
 });
 
+// `isPlan: true` makes it a plan ("Složi trening"): the sets typed into it are planned until it
+// starts.
 router.post("/", async (req, res) => {
-  const { date, name } = req.body ?? {};
+  const { date, name, isPlan } = req.body ?? {};
   const workout = await prisma.workout.create({
-    data: { date: new Date(parseDateKey(date)), name: name?.trim() || null },
+    data: {
+      date: new Date(parseDateKey(date)),
+      name: name?.trim() || null,
+      isPlan: isPlan === undefined ? false : parseBoolean(isPlan, "isPlan"),
+    },
   });
   res.json(workout);
+});
+
+// Moves a workout that hasn't started to another day. Until a day can hold more than one
+// workout, a day that already has one refuses it.
+router.post("/:id/move", async (req, res) => {
+  const workoutId = parseId(req.params.id);
+  const date = new Date(parseDateKey(req.body?.date));
+  const workout = await prisma.workout.findUnique({ where: { id: workoutId } });
+  if (!workout) throw new HttpError(404, "Not found");
+  const doneSets = await prisma.set.count({ where: { ...DONE_SET, exercise: { workoutId } } });
+  if (workout.startedAt || workout.finishedAt || doneSets > 0) {
+    throw new HttpError(409, "A workout that has started can't be moved");
+  }
+  const taken = await prisma.workout.count({
+    where: { date: getDayRange(date.getTime()), id: { not: workoutId } },
+  });
+  if (taken > 0) throw new HttpError(409, "That day already has a workout");
+
+  // A workout moved is a plan wherever it goes, so it is still made, not logged, there.
+  const moved = await prisma.workout.update({
+    where: { id: workoutId },
+    data: { date, isPlan: true },
+    include: WORKOUT_INCLUDE,
+  });
+  res.json(moved);
 });
 
 router.patch("/:id", async (req, res) => {
@@ -148,7 +182,8 @@ router.delete("/:id", async (req, res) => {
 // Adds several exercises with their sets at once (used when loading a program day).
 // Sets for an exercise already in the workout are appended to it instead of
 // creating a duplicate card. Optionally tags the workout with its program day.
-// A set with `isDone: false` is a plan, to be ticked off as it is done. A new exercise takes its
+// A set with `isDone: false` is a plan, to be ticked off as it is done, and so is a set without a
+// weight (a program day's with no e1RM to work one out from). A new exercise takes its
 // `supersetGroup` along; one already there keeps its own.
 router.post("/:id/exercises/bulk", async (req, res) => {
   const { exercises, program } = req.body ?? {};
@@ -174,13 +209,15 @@ router.post("/:id/exercises/bulk", async (req, res) => {
       const setData = (startOrder) =>
         sets.map((set, index) => {
           const backoff = parseFloat(set.backoffPercent);
+          const weight = parseFloat(set.weight);
+          const hasWeight = Number.isFinite(weight);
           return {
-            weight: parseFloat(set.weight) || 0,
+            weight: hasWeight ? weight : null,
             reps: parseInt(set.reps) || 0,
             rpe: Number.isFinite(parseFloat(set.rpe)) ? parseFloat(set.rpe) : null,
             isWarmup: set.isWarmup === true,
             isDrop: set.isDrop === true && set.isWarmup !== true,
-            isDone: set.isDone !== false,
+            isDone: set.isDone !== false && hasWeight,
             // A back-off set keeps its percentage, so it can follow its top set's real weight.
             backoffPercent: backoff > 0 && backoff < 100 ? backoff : null,
             order: startOrder + index,
@@ -357,10 +394,17 @@ router.patch("/exercises/:id/sets/reorder", async (req, res) => {
 // Changes only the fields that were sent: { isDone: true } ticks a set off, and the time it was
 // done is kept with it (now, or the `completedAt` a change saved later brings).
 router.patch("/sets/:id", async (req, res) => {
+  const setId = parseId(req.params.id);
   const change = parseSetChange(req.body);
+  // A change that could leave a done set without a weight is checked against the set as saved.
+  if (change.isDone === true || change.weight === null) {
+    const saved = await prisma.set.findUnique({ where: { id: setId } });
+    if (!saved) throw new HttpError(404, "Not found");
+    refuseDoneWithoutWeight({ ...saved, ...change });
+  }
   if ("isDone" in change)
     change.completedAt = change.isDone ? (change.completedAt ?? new Date()) : null;
-  const set = await prisma.set.update({ where: { id: parseId(req.params.id) }, data: change });
+  const set = await prisma.set.update({ where: { id: setId }, data: change });
   res.json(set);
 });
 

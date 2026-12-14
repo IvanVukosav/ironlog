@@ -105,8 +105,15 @@
   text-align: center;
 }
 
-.dayCell:hover {
+.dayCell:hover:not(:disabled) {
   background-color: var(--color-bg-hover);
+}
+
+/* A day before the earliest one that can be picked. */
+.dayCell:disabled {
+  color: var(--color-text-dim);
+  cursor: default;
+  opacity: 0.5;
 }
 
 .dayCellSelected {

@@ -2,6 +2,7 @@ import { useState, useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import ExerciseCard from "../components/ExerciseCard";
 import DatePicker from "../components/DatePicker";
+import DayPickerSheet from "../components/DayPickerSheet";
 import Icon from "../components/Icon";
 import ProgramLoader from "../components/ProgramLoader";
 import RepeatWorkoutSheet from "../components/RepeatWorkoutSheet";
@@ -18,16 +19,18 @@ import { useReportError } from "../hooks/useReportError";
 import { useTrainedWorkouts } from "../hooks/useTrainedWorkouts";
 import { useWorkout } from "../hooks/useWorkout";
 import {
+  canMove,
   countSets,
   DEFAULT_REST_SECONDS,
   findNextSet,
+  isPlanning,
   lastActivity,
   shouldAutoClose,
 } from "../utils/activeWorkout";
 import { DEFAULT_E1RM_FORMULA } from "../utils/oneRepMax";
 import { formatWeekdayDate, todayKey } from "../utils/dates";
 import { MUSCLE_GROUPS, muscleGroupLabel } from "../utils/muscleGroups";
-import { formatNumber } from "../utils/numbers";
+import { formatWeight } from "../utils/numbers";
 import { repeatedExercises } from "../utils/repeatWorkout";
 import { withSetChanged } from "../utils/workoutState";
 import styles from "./Log.module.css";
@@ -38,7 +41,7 @@ const SUPERSET_COLORS = ["#3ba7ff", "#3ec95c", "#ffb020", "#c678dd", "#ff6b9d"];
 
 function Log() {
   const { t, i18n } = useTranslation();
-  const { showError } = useToast();
+  const { showError, showSuccess } = useToast();
   const reportError = useReportError();
   // Changes made without a connection, still on their way to the server.
   const pendingChanges = usePendingChanges();
@@ -63,6 +66,9 @@ function Log() {
   const [showRepeat, setShowRepeat] = useState(false);
   const [isRepeating, setIsRepeating] = useState(false);
   const [showWorkoutMenu, setShowWorkoutMenu] = useState(false);
+  // "Prebaci na drugi dan": whether its list of days is open, and whether the move is under way.
+  const [showMove, setShowMove] = useState(false);
+  const [isMoving, setIsMoving] = useState(false);
   // The workout whose notes box was opened from the menu; a workout with notes always shows it.
   const [notesOpenFor, setNotesOpenFor] = useState(null);
   const exercisePickerRef = useRef(null);
@@ -82,6 +88,7 @@ function Log() {
   // From today on, sets that come in already filled in (a program day, a template, a copy) are a
   // plan to tick off; on a day filled in afterwards they are done at once.
   const isLiveDay = date >= today;
+  const planning = isPlanning(workout, date, today);
   const restSeconds = settings?.restSeconds ?? DEFAULT_REST_SECONDS;
   const formula = settings?.e1rmFormula ?? DEFAULT_E1RM_FORMULA;
   const next = workout ? findNextSet(workout) : null;
@@ -92,7 +99,7 @@ function Log() {
   // "Čučanj 140 kg × 5", for the rest timer's "next".
   const describeSet = ({ exercise, set }) =>
     `${exercise.name} ${t("log.setWeightReps", {
-      weight: formatNumber(set.weight, i18n.language),
+      weight: formatWeight(set.weight, i18n.language),
       reps: set.reps,
     })}`;
 
@@ -160,6 +167,17 @@ function Log() {
 
   const deleteWorkout = () => {
     if (window.confirm(t("log.confirmDeleteWorkout"))) actions.deleteWorkout();
+  };
+
+  // The plan goes to the day picked, and Trening follows it there.
+  const moveWorkout = async (day) => {
+    setIsMoving(true);
+    const moved = await actions.moveWorkout(day);
+    setIsMoving(false);
+    if (!moved) return;
+    setShowMove(false);
+    showSuccess(t("log.movedTo", { day: formatWeekdayDate(day, i18n.language) }));
+    setDate(day);
   };
 
   const addExercise = async () => {
@@ -396,6 +414,16 @@ function Log() {
                     {t("log.saveAsTemplate")}
                   </button>
                 )}
+                {/* Moving needs the server, so not while changes wait to be sent. */}
+                {canMove(workout) && pendingChanges === 0 && (
+                  <button
+                    type="button"
+                    className={styles.menuItem}
+                    onClick={fromWorkoutMenu(() => setShowMove(true))}
+                  >
+                    {t("log.moveWorkout")}
+                  </button>
+                )}
                 {date < today && repeatedExercises(workout, false).length > 0 && (
                   <button
                     type="button"
@@ -466,12 +494,30 @@ function Log() {
       )}
 
       {/* Not offered until the day has answered: it may turn out to have a workout already. */}
+      {/* A day to come can only get a plan; today can get either; a day gone by a workout. */}
       {!workout && !isLoading && (
         <div className={styles.emptyState}>
           <p className={styles.emptyText}>{t("log.noWorkout")}</p>
-          <button type="button" className={styles.startButton} onClick={actions.createWorkout}>
-            {t("log.startWorkout")}
-          </button>
+          <div className={styles.emptyActions}>
+            {date <= today && (
+              <button
+                type="button"
+                className={styles.startButton}
+                onClick={() => actions.createWorkout()}
+              >
+                {t("log.startWorkout")}
+              </button>
+            )}
+            {isLiveDay && (
+              <button
+                type="button"
+                className={isToday ? styles.startButtonSecondary : styles.startButton}
+                onClick={() => actions.createWorkout(true)}
+              >
+                {t("plan.button")}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -484,11 +530,17 @@ function Log() {
         />
       )}
 
-      {workout && isToday && !workout.startedAt && setCounts.total > 0 && setCounts.done === 0 && (
-        <p className={styles.hint}>
-          {setCounts.planned > 0 ? t("log.planHint") : t("log.freeHint")}
-        </p>
-      )}
+      {planning && <p className={styles.hint}>{t("plan.hint")}</p>}
+      {!planning &&
+        workout &&
+        isToday &&
+        !workout.startedAt &&
+        setCounts.total > 0 &&
+        setCounts.done === 0 && (
+          <p className={styles.hint}>
+            {setCounts.planned > 0 ? t("log.planHint") : t("log.freeHint")}
+          </p>
+        )}
 
       {workout && (
         <div>
@@ -509,6 +561,7 @@ function Log() {
                 dragHandleProps={exerciseDrag.getHandleProps(exercise.id)}
                 nextSetId={next?.set.id ?? null}
                 isLiveDay={isLiveDay}
+                isPlanning={planning}
                 onSetDone={onSetDone}
               />
             ))}
@@ -751,6 +804,18 @@ function Log() {
             )}
           </div>
         </div>
+      )}
+
+      {showMove && workout && (
+        <DayPickerSheet
+          title={t("log.moveWorkout")}
+          hint={t("log.moveHint")}
+          today={today}
+          current={date}
+          isBusy={isMoving}
+          onPick={moveWorkout}
+          onClose={() => setShowMove(false)}
+        />
       )}
 
       {showSummary && workout?.startedAt && (

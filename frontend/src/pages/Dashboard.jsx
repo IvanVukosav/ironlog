@@ -8,12 +8,14 @@ import { useDayLabel } from "../hooks/useDayLabel";
 import { useNextProgramDay } from "../hooks/useNextProgramDay";
 import { useTrainedWorkouts } from "../hooks/useTrainedWorkouts";
 import { useSettings } from "../context/useSettings";
+import { isPlanning } from "../utils/activeWorkout";
 import { AXIS_TICK, CHART_COLORS, TOOLTIP_STYLE } from "../utils/chartTheme";
 import { DEFAULT_E1RM_FORMULA, findBestSetByE1rm } from "../utils/oneRepMax";
 import { addWeightTrend, weeklyTrendChange } from "../utils/weightTrend";
 import { dateKeyOf, formatDayMonth, formatWeekdayDate, todayKey } from "../utils/dates";
 import { formatNumber, formatSet, formatVolume } from "../utils/numbers";
 import { repeatedExercises } from "../utils/repeatWorkout";
+import DayPickerSheet from "../components/DayPickerSheet";
 import Icon from "../components/Icon";
 import MacroDonut from "../components/MacroDonut";
 import MuscleGroupVolumeChart from "../components/MuscleGroupVolumeChart";
@@ -137,6 +139,8 @@ function Dashboard() {
   // "Ponovi trening": the past workouts it offers, and whether their list is open.
   const trained = useTrainedWorkouts();
   const [showRepeat, setShowRepeat] = useState(false);
+  // "Složi trening": whether its list of days is open.
+  const [showPlanDay, setShowPlanDay] = useState(false);
 
   useEffect(() => {
     fetchJson(`/api/workouts?date=${today}`)
@@ -209,6 +213,22 @@ function Dashboard() {
 
   // A past workout done again today: the same name, exercises and sets, outside any program.
   const startRepeat = (past) => startPlan(past.name, null, repeatedExercises(past, false));
+
+  // "Složi trening": a plan made for the day picked, then Trening opens on it. A day that already
+  // has a workout opens that one instead of getting a second.
+  const planDay = async (day) => {
+    setIsStarting(true);
+    try {
+      const [existing] = await fetchJson(`/api/workouts?date=${day}`);
+      if (!existing) {
+        await fetchJson("/api/workouts", { method: "POST", json: { date: day, isPlan: true } });
+      }
+      navigate(logLink(day));
+    } catch (err) {
+      setIsStarting(false);
+      reportError(err);
+    }
+  };
 
   const saveKcalGoal = () => {
     const parsed = parseInt(kcalGoalInput);
@@ -288,6 +308,18 @@ function Dashboard() {
       {t("repeat.button")}
     </button>
   );
+  const planButton = (
+    <button
+      type="button"
+      className={styles.startOwnButton}
+      disabled={isStarting}
+      onClick={() => setShowPlanDay(true)}
+    >
+      <Icon name="plus" size={18} />
+      {t("plan.button")}
+    </button>
+  );
+  const isTodayPlan = isPlanning(workout, today, today);
 
   return (
     <div className={styles.page}>
@@ -302,6 +334,7 @@ function Dashboard() {
             {workout && (
               <>
                 <div className={styles.todayHeading}>
+                  {isTodayPlan && <span className={styles.programChip}>{t("plan.chip")}</span>}
                   <p className={styles.todayName}>
                     {workout.name || t("dashboard.workoutFallbackName")}
                   </p>
@@ -339,8 +372,16 @@ function Dashboard() {
                   </p>
                 )}
                 <Link to={logLink(today)} className={styles.primaryLink}>
-                  {t("dashboard.continueWorkout")}
+                  {isTodayPlan ? t("dashboard.startWorkout") : t("dashboard.continueWorkout")}
                 </Link>
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  disabled={isStarting}
+                  onClick={() => setShowPlanDay(true)}
+                >
+                  {t("plan.otherDay")}
+                </button>
               </>
             )}
             {workout === null && nextDay && (
@@ -404,34 +445,25 @@ function Dashboard() {
                     {t("dashboard.startOwnWorkout")}
                   </button>
                   {trained.workouts.length > 0 && repeatButton}
+                  {planButton}
                 </div>
               </>
             )}
             {workout === null && nextDay === null && (
               <>
                 <p className={styles.dim}>{t("dashboard.noWorkoutToday")}</p>
-                {trained.workouts.length > 0 ? (
-                  <div className={styles.startButtons}>
-                    <button
-                      type="button"
-                      className={styles.startProgramButton}
-                      disabled={isStarting}
-                      onClick={startWorkout}
-                    >
-                      {t("dashboard.startWorkout")}
-                    </button>
-                    {repeatButton}
-                  </div>
-                ) : (
+                <div className={styles.startButtons}>
                   <button
                     type="button"
-                    className={styles.primaryButton}
+                    className={styles.startProgramButton}
                     disabled={isStarting}
                     onClick={startWorkout}
                   >
                     {t("dashboard.startWorkout")}
                   </button>
-                )}
+                  {trained.workouts.length > 0 && repeatButton}
+                  {planButton}
+                </div>
               </>
             )}
             {showRepeat && (
@@ -444,6 +476,17 @@ function Dashboard() {
                 onPick={startRepeat}
                 onLoadMore={trained.loadMore}
                 onClose={() => setShowRepeat(false)}
+              />
+            )}
+            {showPlanDay && (
+              <DayPickerSheet
+                title={t("plan.button")}
+                hint={t("plan.pickDayHint")}
+                today={today}
+                current={workout ? today : null}
+                isBusy={isStarting}
+                onPick={planDay}
+                onClose={() => setShowPlanDay(false)}
               />
             )}
           </section>

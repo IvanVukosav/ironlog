@@ -8,6 +8,8 @@ import { formatNumber, toDecimalText, toInputText } from "../utils/numbers";
 import styles from "./SetSheet.module.css";
 
 const WEIGHT_STEP_KG = 2.5;
+// A weight stepped from an empty field, in a set that has none yet, starts at the empty bar.
+const WEIGHT_START_KG = 20;
 const REPS_STEP = 1;
 const RPE_STEP = 0.5;
 const RPE_MIN = 1;
@@ -36,11 +38,12 @@ function draftFromSet(set, language) {
 }
 
 // The draft as the set it would save, or null while a field holds something a set can't have.
-function readDraft(draft) {
-  const weight = readNumber(draft.weight);
+// With `weightOptional` (a plan), an empty weight is no weight: it is chosen on the day.
+function readDraft(draft, weightOptional) {
+  const weight = weightOptional && draft.weight.trim() === "" ? null : readNumber(draft.weight);
   const reps = readNumber(draft.reps);
   const rpe = draft.rpe.trim() === "" ? null : readNumber(draft.rpe);
-  if (!(weight >= 0) || !Number.isInteger(reps) || reps < 0) return null;
+  if (!(weight === null || weight >= 0) || !Number.isInteger(reps) || reps < 0) return null;
   if (rpe !== null && !(rpe >= RPE_MIN && rpe <= RPE_MAX)) return null;
   return { weight, reps, rpe, isWarmup: draft.isWarmup, isDrop: draft.isDrop };
 }
@@ -56,14 +59,17 @@ function changesFrom(values, set) {
  * Everything about one set: its weight, reps and RPE (typed, or stepped with − and +), whether it
  * is a warm-up or a drop set, a copy of it, or deleting it. A change is saved when the sheet
  * closes, by "Done", a tap beside it or Escape; while a field holds something that is not a
- * number, closing drops it.
+ * number, closing drops it. A set not done yet may have no weight.
+ *
+ * `isCompleting` opens it to tick off a set that has no weight yet: the weight is asked for, and
+ * "Done" saves it with the set marked done.
  */
-function SetSheet({ set, title, onSave, onCopy, onDelete, onClose }) {
+function SetSheet({ set, title, isCompleting = false, onSave, onCopy, onDelete, onClose }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const id = useId();
   const [draft, setDraft] = useState(() => draftFromSet(set, language));
-  const values = readDraft(draft);
+  const values = readDraft(draft, !set.isDone && !isCompleting);
   const changes = values ? changesFrom(values, set) : {};
 
   const change = (field) => (text) => setDraft((current) => ({ ...current, [field]: text }));
@@ -76,7 +82,7 @@ function SetSheet({ set, title, onSave, onCopy, onDelete, onClose }) {
   const stepWeight = (amount) => {
     const current = readNumber(draft.weight);
     const base = Number.isNaN(current) ? set.weight : current;
-    stepped("weight", roundStep(Math.max(base + amount, 0)));
+    stepped("weight", base === null ? WEIGHT_START_KG : roundStep(Math.max(base + amount, 0)));
   };
   const stepReps = (amount) => {
     const current = readNumber(draft.reps);
@@ -94,6 +100,12 @@ function SetSheet({ set, title, onSave, onCopy, onDelete, onClose }) {
     onClose();
   };
 
+  // Only "Done" ticks the set off; closing it any other way keeps just the weight typed.
+  const complete = () => {
+    onSave({ ...changes, isDone: true });
+    onClose();
+  };
+
   const step = (amount) => formatNumber(amount, language);
 
   return (
@@ -106,6 +118,7 @@ function SetSheet({ set, title, onSave, onCopy, onDelete, onClose }) {
           {set.isDone ? t("log.setDone") : t("log.setNotDone")}
         </span>
       </div>
+      {isCompleting && <p className={styles.hint}>{t("log.weightToComplete")}</p>}
 
       <div className={styles.fields}>
         <StepperField
@@ -204,7 +217,12 @@ function SetSheet({ set, title, onSave, onCopy, onDelete, onClose }) {
         </button>
       </div>
 
-      <button type="button" className={styles.done} disabled={!values} onClick={close}>
+      <button
+        type="button"
+        className={styles.done}
+        disabled={!values}
+        onClick={isCompleting ? complete : close}
+      >
         {t("log.done")}
       </button>
     </Sheet>

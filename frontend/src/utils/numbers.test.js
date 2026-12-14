@@ -3,6 +3,7 @@ import {
   formatNumber,
   formatPercent,
   formatSet,
+  formatWeight,
   formatVolume,
   parseDecimal,
   stepNumber,
@@ -128,5 +129,18 @@ describe("toInputText", () => {
   it("gives an empty field when nothing was saved", () => {
     expect(toInputText(null, "hr")).toBe("");
     expect(toInputText(undefined, "en")).toBe("");
+  });
+});
+
+describe("formatWeight", () => {
+  it("writes a weight in the language's numbers, 0 included", () => {
+    expect(formatWeight(102.5, "hr")).toBe("102,5");
+    expect(formatWeight(0, "en")).toBe("0");
+  });
+
+  it("writes a dash for a plan whose weight is chosen on the day", () => {
+    expect(formatWeight(null, "hr")).toBe("—");
+    expect(formatWeight(undefined, "en")).toBe("—");
+    expect(formatSet({ weight: null, reps: 5, rpe: 8 }, "hr")).toBe("— kg × 5 @ 8");
   });
 });

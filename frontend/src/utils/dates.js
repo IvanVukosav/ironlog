@@ -50,6 +50,15 @@ export function dayBeforeKey(dateKey) {
   return dateKeyOf(date);
 }
 
+// The keys of `count` days in a row from `dateKey` on: "2026-11-30", "2026-12-01", ...
+export function daysFromKey(dateKey, count) {
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(dateKey);
+    date.setUTCDate(date.getUTCDate() + index);
+    return dateKeyOf(date);
+  });
+}
+
 // Whether `text` is such a key of a day that exists ("2026-02-30" is not one).
 export function isDateKey(text) {
   if (typeof text !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;

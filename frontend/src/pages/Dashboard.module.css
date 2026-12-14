@@ -177,14 +177,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.primaryButton {
-  composes: button from "../styles/shared.module.css";
-  align-self: flex-start;
-  min-height: 44px;
-  padding-left: 20px;
-  padding-right: 20px;
-}
-
 /* "Next in your program", over the day's name. */
 .programChip {
   align-self: flex-start;

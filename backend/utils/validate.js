@@ -59,10 +59,20 @@ function toNumber(value) {
   return Number(value.trim().replace(",", "."));
 }
 
+// No weight at all is null: a plan whose weight is chosen on the day. One that was given must be
+// a number of 0 or more.
 function parseWeight(value) {
+  if (value === undefined || value === null || value === "") return null;
   const weight = toNumber(value);
   if (!(weight >= 0)) throw new HttpError(400, "Weight must be a number of 0 or more");
   return weight;
+}
+
+// A done set counts in records and volume, so it can't be done without a weight.
+function refuseDoneWithoutWeight(set) {
+  if (set.isDone && set.weight === null) {
+    throw new HttpError(400, "A done set needs a weight");
+  }
 }
 
 function parseReps(value) {
@@ -115,7 +125,8 @@ function parseCompletedAt(body, into) {
 
 // A logged set: weight and reps, and RPE when one was given; a warm-up or a drop set (done right
 // after the set before it, with less weight) says so. `isDone` is there only when the body says
-// it: a set from a program is a plan (false) until it is ticked off.
+// it: a set from a program is a plan (false) until it is ticked off. Only a plan may leave the
+// weight out, since a set without `isDone` is done.
 function parseSet(body) {
   const set = {
     weight: parseWeight(body?.weight),
@@ -126,6 +137,7 @@ function parseSet(body) {
   };
   refuseWarmupDrop(set);
   if (body && "isDone" in body) set.isDone = parseBoolean(body.isDone, "isDone");
+  refuseDoneWithoutWeight({ isDone: set.isDone ?? true, weight: set.weight });
   if (body && "backoffPercent" in body) {
     set.backoffPercent = parseBackoffPercent(body.backoffPercent);
   }
@@ -185,6 +197,8 @@ module.exports = {
   toNumber,
   parseSet,
   parseSetChange,
+  parseBoolean,
+  refuseDoneWithoutWeight,
   parseOptionalDateTime,
   parseMacros,
 };

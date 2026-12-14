@@ -30,6 +30,21 @@ export function countSets(workout) {
   return { done, total: sets.length, planned: sets.length - done };
 }
 
+// A workout that hasn't started: not begun, not finished, and nothing in it done. It can still
+// move to another day.
+export function canMove(workout) {
+  return (
+    Boolean(workout) && !workout.startedAt && !workout.finishedAt && countSets(workout).done === 0
+  );
+}
+
+// Whether the workout on `dateKey` is still being made rather than trained: one made as a plan
+// ("Složi trening"), or any on a day still to come, until it starts. Meanwhile a set typed in is
+// a plan too, and its weight may be left to the day.
+export function isPlanning(workout, dateKey, today) {
+  return canMove(workout) && (workout.isPlan === true || dateKey > today);
+}
+
 // When the workout was last trained, in ms: its latest done set, or its start; null for neither.
 export function lastActivity(workout) {
   const times = allSets(workout)

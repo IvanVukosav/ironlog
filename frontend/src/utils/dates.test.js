@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   dateKeyOf,
   dayBeforeKey,
+  daysFromKey,
   formatDayMonth,
   formatShortDate,
   formatWeekdayDate,
@@ -89,5 +90,17 @@ describe("todayParts and todayKey", () => {
     vi.setSystemTime(new Date(2026, 10, 11, 0, 30));
     expect(todayParts()).toEqual({ year: 2026, month: 11, day: 11 });
     expect(todayKey()).toBe("2026-11-11");
+  });
+});
+
+describe("daysFromKey", () => {
+  it("counts days on from the one given, over the end of a month and of a year", () => {
+    expect(daysFromKey("2026-11-29", 3)).toEqual(["2026-11-29", "2026-11-30", "2026-12-01"]);
+    expect(daysFromKey("2026-12-31", 2)).toEqual(["2026-12-31", "2027-01-01"]);
+    expect(daysFromKey("2028-02-28", 2)).toEqual(["2028-02-28", "2028-02-29"]);
+  });
+
+  it("gives no days for a count of 0", () => {
+    expect(daysFromKey("2026-11-29", 0)).toEqual([]);
   });
 });

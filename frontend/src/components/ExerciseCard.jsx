@@ -18,6 +18,7 @@ import { formatDayMonth } from "../utils/dates";
 import {
   formatNumber,
   formatPercent,
+  formatWeight,
   parseDecimal,
   stepNumber,
   toDecimalText,
@@ -71,7 +72,9 @@ function toSetValues(form) {
   };
 }
 
-const isComplete = (form) => form.weight.trim() !== "" && form.reps.trim() !== "";
+// A set to add has its reps, and its weight unless it is a plan, whose weight can wait for the day.
+const isComplete = (form, weightOptional) =>
+  form.reps.trim() !== "" && (weightOptional || form.weight.trim() !== "");
 
 // Weight, reps and RPE, each under its label. The weight has − and + for 1 kg steps. On a phone
 // each is a row of its own with − and + (reps and RPE get theirs only there), as in Kalkulator.
@@ -249,8 +252,10 @@ function SetE1rm({ workoutSet, formula }) {
 //
 // A set is ticked off as it is done; until then it is a plan (from a program, a copy, a template).
 // `isLiveDay` is true for today and later, where a new copy is a plan to tick off; on a day filled
-// in afterwards it is done at once. `onSetDone(set)` hears of every set that became done, so the
-// page can start the rest and the workout's clock. `nextSetId` is the set to do next.
+// in afterwards it is done at once. `isPlanning` is true while the workout is still being made
+// ("Složi trening", or a day to come): a set typed in is a plan too, and may have no weight.
+// `onSetDone(set)` hears of every set that became done, so the page can start the rest and the
+// workout's clock. `nextSetId` is the set to do next.
 function Exercise({
   exercise,
   actions,
@@ -263,6 +268,7 @@ function Exercise({
   dragHandleProps,
   nextSetId,
   isLiveDay,
+  isPlanning,
   onSetDone,
 }) {
   const { t, i18n } = useTranslation();
@@ -271,8 +277,9 @@ function Exercise({
   const [set, setSet] = useState(EMPTY_SET);
   const [isAdding, setIsAdding] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
-  // The set whose sheet is open.
+  // The set whose sheet is open, and whether it was opened to tick off a set with no weight.
   const [optionsSetId, setOptionsSetId] = useState(null);
+  const [isCompleting, setIsCompleting] = useState(false);
   // What is being typed into the superset box; null when not editing, so the saved group shows.
   const [supersetDraft, setSupersetDraft] = useState(null);
   const [lastSession, setLastSession] = useState(null);
@@ -291,11 +298,22 @@ function Exercise({
 
   const lastWorkingSets = lastSession?.sets.filter((previousSet) => !previousSet.isWarmup) ?? [];
 
+  // Whether a set copied in is done at once: only on a day filled in afterwards that isn't a plan,
+  // and only with a weight. Anywhere else it is a plan to tick off.
+  const isDoneWhenAdded = (weight) => !isLiveDay && !isPlanning && weight !== null;
+
   // Last time's sets come in as a plan to tick off, or done on a day filled in afterwards.
   const copyLastSession = async () => {
     // One after another so the copied sets keep their order; the first failure ends the copy.
     for (const { weight, reps, rpe, isDrop } of lastWorkingSets) {
-      const values = { weight, reps, rpe, isWarmup: false, isDrop, isDone: !isLiveDay };
+      const values = {
+        weight,
+        reps,
+        rpe,
+        isWarmup: false,
+        isDrop,
+        isDone: isDoneWhenAdded(weight),
+      };
       if (!(await actions.addSet(exercise.id, values))) return;
     }
   };
@@ -315,7 +333,19 @@ function Exercise({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showMenu]);
 
+  // A set being planned is only added; one done may start the rest and be a PR.
+  const addPlanSet = async () => {
+    setIsAdding(true);
+    const saved = await actions.addSet(exercise.id, { ...toSetValues(set), isDone: false });
+    setIsAdding(false);
+    if (saved) setSet(EMPTY_SET);
+  };
+
   const addSet = async () => {
+    if (isPlanning) {
+      addPlanSet();
+      return;
+    }
     setIsAdding(true);
     // Asked for before saving, so the new set is not among the ones it has to beat. The set is
     // saved even when this fails; it just can't be called a PR then.
@@ -356,7 +386,14 @@ function Exercise({
   };
 
   const duplicateSet = ({ weight, reps, rpe, isWarmup, isDrop }) =>
-    actions.addSet(exercise.id, { weight, reps, rpe, isWarmup, isDrop, isDone: !isLiveDay });
+    actions.addSet(exercise.id, {
+      weight,
+      reps,
+      rpe,
+      isWarmup,
+      isDrop,
+      isDone: isDoneWhenAdded(weight),
+    });
 
   // The back-off sets after a top set follow the weight it is really done with (from a program:
   // "20 % lighter than the top set"); see backoffUpdates.
@@ -365,7 +402,17 @@ function Exercise({
     for (const { id, weight } of backoffUpdates(sets, saved.id)) actions.updateSet(id, { weight });
   };
 
+  const openSheet = (setId, completing) => {
+    setOptionsSetId(setId);
+    setIsCompleting(completing);
+  };
+
+  // A planned set without a weight can't be done until it has one: its sheet asks for it.
   const toggleDone = async (workoutSet) => {
+    if (!workoutSet.isDone && workoutSet.weight === null) {
+      openSheet(workoutSet.id, true);
+      return;
+    }
     const saved = await actions.updateSet(workoutSet.id, { isDone: !workoutSet.isDone });
     if (saved?.isDone) {
       onSetDone(saved);
@@ -373,16 +420,18 @@ function Exercise({
     }
   };
 
-  // A set changed in its sheet. A back-off set whose weight is changed by hand stays as typed and
-  // no longer follows its top set (nor leads the ones after it); a top set whose weight changes
-  // takes its back-off sets along.
+  // A set changed in its sheet, and maybe ticked off there. A back-off set whose weight is
+  // changed by hand stays as typed and no longer follows its top set (nor leads the ones after
+  // it); a top set whose weight changes takes its back-off sets along.
   const saveFromSheet = async (workoutSet, changes) => {
     const byHand = "weight" in changes && workoutSet.backoffPercent != null;
     const saved = await actions.updateSet(
       workoutSet.id,
       byHand ? { ...changes, backoffPercent: null } : changes,
     );
-    if (saved && "weight" in changes && !byHand) followBackoffs(saved);
+    if (!saved) return;
+    if ("weight" in changes && !byHand) followBackoffs(saved);
+    if (changes.isDone) onSetDone(saved);
   };
 
   const updateSupersetGroup = async (value) => {
@@ -417,13 +466,14 @@ function Exercise({
   };
   const weightReps = (workoutSet) =>
     t("log.setWeightReps", {
-      weight: formatNumber(workoutSet.weight, language),
+      weight: formatWeight(workoutSet.weight, language),
       reps: workoutSet.reps,
     });
 
   // While sets are still planned, they are ticked off rather than typed: the form gives way to
-  // "add a set like the last one" and, for a first exercise without them, warm-ups.
-  const hasPlan = exercise.sets.some((workoutSet) => !workoutSet.isDone);
+  // "add a set like the last one" and, for a first exercise without them, warm-ups. A plan being
+  // made keeps the form, since that is where its sets are typed.
+  const hasPlan = !isPlanning && exercise.sets.some((workoutSet) => !workoutSet.isDone);
   const isMainSet = (workoutSet) => !workoutSet.isWarmup && !workoutSet.isDrop;
   const lastWorkingSet = exercise.sets.findLast(isMainSet);
   const firstWorkingSet = exercise.sets.find(isMainSet);
@@ -439,14 +489,19 @@ function Exercise({
       reps: model.reps,
       rpe: null,
       isWarmup: false,
-      isDone: !isLiveDay,
+      isDone: isDoneWhenAdded(model.weight),
     });
   };
 
   const addWarmups = () =>
     actions.addSets(
       exercise.id,
-      warmupSets.map(({ weight, reps }) => ({ weight, reps, isWarmup: true, isDone: !isLiveDay })),
+      warmupSets.map(({ weight, reps }) => ({
+        weight,
+        reps,
+        isWarmup: true,
+        isDone: isDoneWhenAdded(weight),
+      })),
       "start",
     );
 
@@ -486,7 +541,7 @@ function Exercise({
           className={styles.setButton}
           aria-haspopup="dialog"
           aria-label={t("log.setOptions", { set: name })}
-          onClick={() => setOptionsSetId(workoutSet.id)}
+          onClick={() => openSheet(workoutSet.id, false)}
         >
           {/* The number is also the handle that drags the set; a tap without a drag opens it. */}
           <span
@@ -678,7 +733,7 @@ function Exercise({
           className={styles.addSet}
           onSubmit={(event) => {
             event.preventDefault();
-            if (isComplete(set) && !isAdding) addSet();
+            if (isComplete(set, isPlanning) && !isAdding) addSet();
           }}
         >
           <SetFields values={set} onChange={setSet} />
@@ -686,7 +741,7 @@ function Exercise({
             type="submit"
             data-action="add-set"
             className={styles.addSetButton}
-            disabled={!isComplete(set) || isAdding}
+            disabled={!isComplete(set, isPlanning) || isAdding}
           >
             {t("log.addSetNumber", { number: workingSetCount + 1 })}
           </button>
@@ -698,6 +753,7 @@ function Exercise({
           key={optionsSet.id}
           set={optionsSet}
           title={`${setNameAt(optionsIndex)} · ${exercise.name}`}
+          isCompleting={isCompleting}
           onSave={(changes) => saveFromSheet(optionsSet, changes)}
           onCopy={duplicateSet}
           onDelete={() => actions.deleteSet(optionsSet.id)}

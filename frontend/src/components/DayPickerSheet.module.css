@@ -1,0 +1,30 @@
+/* The days are rows like the workouts in "Ponovi trening". */
+.title {
+  composes: title from "./RepeatWorkoutSheet.module.css";
+}
+
+.hint {
+  composes: hint from "./RepeatWorkoutSheet.module.css";
+}
+
+.list {
+  composes: list from "./RepeatWorkoutSheet.module.css";
+}
+
+.row {
+  composes: row from "./RepeatWorkoutSheet.module.css";
+  min-height: 48px;
+  justify-content: center;
+}
+
+.top {
+  composes: top from "./RepeatWorkoutSheet.module.css";
+}
+
+.name {
+  composes: name from "./RepeatWorkoutSheet.module.css";
+}
+
+.date {
+  composes: date from "./RepeatWorkoutSheet.module.css";
+}

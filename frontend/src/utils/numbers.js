@@ -51,9 +51,14 @@ export function formatPercent(value, language) {
   );
 }
 
+// A set's weight as a number in the language, or "—" for a plan whose weight is chosen on the day.
+export function formatWeight(weight, language) {
+  return weight === null || weight === undefined ? "—" : formatNumber(weight, language);
+}
+
 // A set as one line: "102,5 kg × 5 @ 8", without the "@" part when it has no RPE.
 export function formatSet({ weight, reps, rpe }, language) {
-  const base = `${formatNumber(weight, language)} kg × ${reps}`;
+  const base = `${formatWeight(weight, language)} kg × ${reps}`;
   return Number.isFinite(rpe) ? `${base} @ ${formatNumber(rpe, language)}` : base;
 }
 

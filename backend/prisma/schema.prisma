@@ -16,6 +16,8 @@ model Workout {
   programId   Int?
   programWeek Int?
   programDay  Int?
+  // Made with "Složi trening": until it starts, a set typed in is a plan, not a set done.
+  isPlan     Boolean   @default(false)
   // Set by the first set done during the day itself and by "Finish". A workout logged afterwards
   // has neither, and one still going has no finishedAt.
   startedAt  DateTime?
@@ -43,7 +45,8 @@ model Exercise {
 
 model Set {
   id         Int      @id @default(autoincrement())
-  weight     Float
+  // Null only in a plan: the weight is chosen on the day. A done set always has one.
+  weight     Float?
   reps       Int
   rpe        Float?
   order      Int      @default(0)
@@ -189,7 +192,7 @@ model WorkoutTemplateExercise {
 
 model WorkoutTemplateSet {
   id                        Int                     @id @default(autoincrement())
-  weight                    Float
+  weight                    Float?
   reps                      Int
   rpe                       Float?
   workoutTemplateExerciseId Int

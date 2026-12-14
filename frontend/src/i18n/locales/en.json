@@ -119,7 +119,8 @@
       "October",
       "November",
       "December"
-    ]
+    ],
+    "tomorrow": "tomorrow"
   },
   "log": {
     "title": "Workout",
@@ -220,7 +221,11 @@
     "summaryPlanLeft_other": "{{count}} planned sets were not done and will not be kept.",
     "summaryContinue": "Keep training",
     "durationHours": "{{hours}} h {{minutes}} min",
-    "durationMinutes": "{{minutes}} min"
+    "durationMinutes": "{{minutes}} min",
+    "moveWorkout": "Move to another day",
+    "moveHint": "The workout moves to the day you pick, with all its exercises and sets. A day that already has a workout can't take it for now.",
+    "movedTo": "The workout was moved to {{day}}.",
+    "weightToComplete": "Enter the weight and click Done, and the set will be marked as done."
   },
   "rest": {
     "title": "Rest",
@@ -384,7 +389,10 @@
     "network": "Can't reach the server. Check the connection.",
     "pageLoad": "The page didn't load. Check the connection and try again.",
     "status": "The request failed ({{status}}).",
-    "other": "Something went wrong: {{message}}"
+    "other": "Something went wrong: {{message}}",
+    "doneSetWeight": "Enter the weight before you mark the set as done.",
+    "dayTaken": "That day already has a workout. For now a workout can't move to a day that already has one.",
+    "workoutStarted": "A workout that has already started can't move to another day."
   },
   "muscleGroups": {
     "all": "All",
@@ -646,5 +654,16 @@
   },
   "datePicker": {
     "weekdays": ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+  },
+  "plan": {
+    "button": "Plan a workout",
+    "chip": "Plan",
+    "otherDay": "Plan a workout for another day",
+    "pickDayHint": "Pick a day for the plan. Nothing starts until you mark the first set as done.",
+    "hint": "This is a plan. The sets you add wait for you to mark them as done, and you can leave the weight empty and enter it at the workout. The time starts with the first set done."
+  },
+  "dayPicker": {
+    "close": "Close the day list",
+    "otherDay": "Another day…"
   }
 }

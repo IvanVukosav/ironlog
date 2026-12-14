@@ -52,7 +52,7 @@ const now = () => new Date().toISOString();
  * it can be sent; the action resolves to the answer worked out here (utils/offlineWorkout.js). While
  * any change waits, new ones queue behind it, so the server gets them in the order they were made.
  * The day is kept on the phone too, so it opens without a connection. Only applying a workout
- * template needs the server.
+ * template and moving a workout to another day need the server.
  */
 export function useWorkout(date) {
   const reportError = useReportError();
@@ -162,16 +162,26 @@ export function useWorkout(date) {
     workout,
     isLoading,
 
-    createWorkout: () =>
+    // `isPlan` makes it a plan ("Složi trening"), whose sets wait to be ticked off.
+    createWorkout: (isPlan = false) =>
       run({
         method: "POST",
         path: "/api/workouts",
-        json: { date },
+        json: { date, isPlan },
         offline: () => {
           const id = newTempId();
-          return { answer: localWorkout(date, id), creates: { kind: "row", id } };
+          return { answer: localWorkout(date, id, isPlan), creates: { kind: "row", id } };
         },
         change: (current, created) => withLists(created),
+      }),
+    // The workout, not started yet, moved to the day `to`: it leaves this one. Needs the server,
+    // which knows whether that day already has a workout.
+    moveWorkout: (to) =>
+      run({
+        method: "POST",
+        path: `/api/workouts/${workout.id}/move`,
+        json: { date: to },
+        change: () => null,
       }),
     // `fields` is { name }, { notes }, { startedAt } or { finishedAt } (null to carry on).
     updateWorkout: (fields) =>

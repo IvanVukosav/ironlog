@@ -7,14 +7,21 @@ const SUNDAY_INDEX = 0;
 const DAYS_PER_WEEK = 7;
 
 // variant "input" looks like a text box and shows dd/mm/yyyy; "text" is plain text that shows
-// its children instead (the Log page's date line).
-function DatePicker({ value, onChange, variant = "input", children }) {
+// its children instead (the Log page's date line). With `min` (a day's key), the days before it
+// can't be picked.
+function DatePicker({ value, onChange, variant = "input", min, children }) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const selectedDate = new Date(value);
   const [viewYear, setViewYear] = useState(selectedDate.getUTCFullYear());
   const [viewMonth, setViewMonth] = useState(selectedDate.getUTCMonth() + 1);
   const containerRef = useRef(null);
+  const dropdownRef = useRef(null);
+
+  // Opened near the bottom of a screen or of a sheet, the month would sit out of sight.
+  useEffect(() => {
+    if (isOpen) dropdownRef.current?.scrollIntoView({ block: "nearest" });
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -74,6 +81,7 @@ function DatePicker({ value, onChange, variant = "input", children }) {
     viewYear === selectedDate.getUTCFullYear() &&
     viewMonth === selectedDate.getUTCMonth() + 1 &&
     day === selectedDate.getUTCDate();
+  const isBeforeMin = (day) => min !== undefined && toDateKey(viewYear, viewMonth, day) < min;
 
   return (
     <div className={styles.container} ref={containerRef}>
@@ -93,7 +101,7 @@ function DatePicker({ value, onChange, variant = "input", children }) {
         )}
       </button>
       {isOpen && (
-        <div className={styles.dropdown}>
+        <div className={styles.dropdown} ref={dropdownRef}>
           <div className={styles.header}>
             <button type="button" className={styles.navButton} onClick={prevMonth}>
               ‹
@@ -124,7 +132,7 @@ function DatePicker({ value, onChange, variant = "input", children }) {
                       ? styles.dayCellSelected
                       : styles.dayCell
                 }
-                disabled={day === null}
+                disabled={day === null || isBeforeMin(day)}
                 onClick={() => day !== null && selectDay(day)}
               >
                 {day}

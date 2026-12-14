@@ -202,6 +202,18 @@
   font-size: 0.95rem;
 }
 
+/* "Složi trening" beside "Započni trening" on today: as big, but second. */
+.startButtonSecondary {
+  composes: startButton;
+  composes: buttonSecondary from "../styles/shared.module.css";
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Adding exercises: search or type a name, or load a template or a program day. */
 
 /* The name box with its button, and beside them (below them on a phone) the two loaders. */

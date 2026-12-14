@@ -119,7 +119,8 @@
       "Listopad",
       "Studeni",
       "Prosinac"
-    ]
+    ],
+    "tomorrow": "sutra"
   },
   "log": {
     "title": "Trening",
@@ -223,7 +224,11 @@
     "summaryPlanLeft_other": "{{count}} setova iz plana nije odrađeno i neće se spremiti.",
     "summaryContinue": "Nastavi trening",
     "durationHours": "{{hours}} h {{minutes}} min",
-    "durationMinutes": "{{minutes}} min"
+    "durationMinutes": "{{minutes}} min",
+    "moveWorkout": "Prebaci na drugi dan",
+    "moveHint": "Trening ide na izabrani dan sa svim vježbama i setovima. Dan koji već ima trening zasad ga ne može primiti.",
+    "movedTo": "Trening je prebačen na {{day}}.",
+    "weightToComplete": "Upiši kilažu pa klikni Gotovo i set će biti označen kao odrađen."
   },
   "rest": {
     "title": "Odmor",
@@ -392,7 +397,10 @@
     "network": "Nema veze sa serverom. Provjeri internet.",
     "pageLoad": "Stranica se nije učitala. Provjeri internet pa pokušaj ponovno.",
     "status": "Zahtjev nije uspio ({{status}}).",
-    "other": "Nešto nije uspjelo: {{message}}"
+    "other": "Nešto nije uspjelo: {{message}}",
+    "doneSetWeight": "Upiši kilažu prije nego što set označiš kao odrađen.",
+    "dayTaken": "Taj dan već ima trening. Zasad se trening ne može prebaciti na dan koji već ima trening.",
+    "workoutStarted": "Trening koji je već počeo ne može se prebaciti na drugi dan."
   },
   "muscleGroups": {
     "all": "Sve",
@@ -660,5 +668,16 @@
   },
   "datePicker": {
     "weekdays": ["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"]
+  },
+  "plan": {
+    "button": "Složi trening",
+    "chip": "Plan",
+    "otherDay": "Složi trening za drugi dan",
+    "pickDayHint": "Izaberi dan za plan. Ništa ne kreće dok ne označiš prvi set kao odrađen.",
+    "hint": "Ovo je plan. Setovi koje dodaš čekaju da ih označiš kao odrađene, a kilažu možeš ostaviti praznu i upisati je na treningu. Trajanje kreće s prvim odrađenim setom."
+  },
+  "dayPicker": {
+    "close": "Zatvori izbor dana",
+    "otherDay": "Drugi dan…"
   }
 }

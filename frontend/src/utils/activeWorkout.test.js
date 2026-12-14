@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   AUTO_CLOSE_AFTER_MS,
+  canMove,
   countSets,
   findNextSet,
   formatClock,
+  isPlanning,
   lastActivity,
   shouldAutoClose,
   splitDuration,
@@ -152,5 +154,50 @@ describe("summarizeWorkout", () => {
     expect(records.map((record) => record.name)).toEqual(["Čučanj"]);
     expect(records[0].e1rm).toBeCloseTo(168, 5);
     expect(records[0].gain).toBeCloseTo(168 - (150 * 36) / 33, 5);
+  });
+});
+
+describe("canMove", () => {
+  it("moves only a workout that hasn't started", () => {
+    expect(canMove(workout([{ id: 1, sets: [set(1, null, 5, { isDone: false })] }]))).toBe(true);
+    expect(canMove(workout([]))).toBe(true);
+  });
+
+  it("keeps a workout with a set done, a start or an end where it is", () => {
+    expect(canMove(workout([{ id: 1, sets: [set(1, 100, 5)] }]))).toBe(false);
+    expect(canMove(workout([], { startedAt: "2026-11-16T17:00:00.000Z" }))).toBe(false);
+    expect(canMove(workout([], { finishedAt: "2026-11-16T18:00:00.000Z" }))).toBe(false);
+  });
+
+  it("has nothing to move without a workout", () => {
+    expect(canMove(null)).toBe(false);
+    expect(canMove(undefined)).toBe(false);
+  });
+});
+
+describe("isPlanning", () => {
+  const TODAY = "2026-11-16";
+  const plan = (extra) => workout([{ id: 1, sets: [set(1, null, 5, { isDone: false })] }], extra);
+
+  it("makes a plan made with Složi trening, on any day, until it starts", () => {
+    expect(isPlanning(plan({ isPlan: true }), TODAY, TODAY)).toBe(true);
+    expect(isPlanning(plan({ isPlan: true }), "2026-11-15", TODAY)).toBe(true);
+  });
+
+  it("makes any workout on a day to come a plan", () => {
+    expect(isPlanning(plan({ isPlan: false }), "2026-11-17", TODAY)).toBe(true);
+  });
+
+  it("logs a workout of today or a day gone by that wasn't made as a plan", () => {
+    expect(isPlanning(plan({ isPlan: false }), TODAY, TODAY)).toBe(false);
+    expect(isPlanning(plan({}), "2026-11-15", TODAY)).toBe(false);
+  });
+
+  it("stops planning once the workout starts", () => {
+    const started = plan({ isPlan: true, startedAt: "2026-11-16T17:00:00.000Z" });
+    expect(isPlanning(started, TODAY, TODAY)).toBe(false);
+    const oneDone = workout([{ id: 1, sets: [set(1, 100, 5)] }], { isPlan: true });
+    expect(isPlanning(oneDone, TODAY, TODAY)).toBe(false);
+    expect(isPlanning(null, TODAY, TODAY)).toBe(false);
   });
 });

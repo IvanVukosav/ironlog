@@ -9,6 +9,7 @@ const {
   toNumber,
   parseSet,
   parseSetChange,
+  refuseDoneWithoutWeight,
   parseOptionalDateTime,
   parseMacros,
 } = require("./validate");
@@ -237,4 +238,21 @@ test("parseMacros reads a decimal comma and refuses what it used to cut short", 
     () => parseMacros({ name: "Rice", kcal: "", protein: 2, carbs: 28, fat: 0 }),
     isBadRequest,
   );
+});
+
+test("parseSet leaves a plan's weight to the day, but not a done set's", () => {
+  for (const weight of [undefined, null, ""]) {
+    assert.equal(parseSet({ weight, reps: "8", isDone: false }).weight, null);
+    assert.throws(() => parseSet({ weight, reps: "8" }), /A done set needs a weight/);
+    assert.throws(() => parseSet({ weight, reps: "8", isDone: true }), isBadRequest);
+  }
+  assert.throws(() => parseSet({ weight: "abc", reps: "8", isDone: false }), isBadRequest);
+});
+
+test("parseSetChange can clear a weight, and refuseDoneWithoutWeight checks the result", () => {
+  assert.deepEqual(parseSetChange({ weight: "" }), { weight: null });
+  assert.deepEqual(parseSetChange({ weight: null }), { weight: null });
+  assert.throws(() => refuseDoneWithoutWeight({ isDone: true, weight: null }), isBadRequest);
+  assert.doesNotThrow(() => refuseDoneWithoutWeight({ isDone: false, weight: null }));
+  assert.doesNotThrow(() => refuseDoneWithoutWeight({ isDone: true, weight: 0 }));
 });

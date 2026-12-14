@@ -14,16 +14,15 @@ const toNumber = (value) =>
       );
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const isBlank = (value) => value === null || value === undefined || value === "";
 
-// The set fields a body names, read the way the server reads them.
+// The set fields a body names, read the way the server reads them. No weight is null: a plan's,
+// chosen on the day.
 function setFields(values) {
   const fields = {};
-  if ("weight" in values) fields.weight = toNumber(values.weight);
+  if ("weight" in values) fields.weight = isBlank(values.weight) ? null : toNumber(values.weight);
   if ("reps" in values) fields.reps = toNumber(values.reps);
-  if ("rpe" in values) {
-    const empty = values.rpe === null || values.rpe === undefined || values.rpe === "";
-    fields.rpe = empty ? null : toNumber(values.rpe);
-  }
+  if ("rpe" in values) fields.rpe = isBlank(values.rpe) ? null : toNumber(values.rpe);
   if ("isWarmup" in values) fields.isWarmup = Boolean(values.isWarmup);
   if ("isDrop" in values) fields.isDrop = Boolean(values.isDrop);
   if ("isDone" in values) fields.isDone = Boolean(values.isDone);
@@ -34,8 +33,8 @@ function setFields(values) {
   return fields;
 }
 
-/** A new workout for `date` ("2026-11-20"), with no exercises yet. */
-export function localWorkout(date, id) {
+/** A new workout for `date` ("2026-11-20"), with no exercises yet; `isPlan` for "Složi trening". */
+export function localWorkout(date, id, isPlan = false) {
   return {
     id,
     date: `${date}T00:00:00.000Z`,
@@ -44,6 +43,7 @@ export function localWorkout(date, id) {
     programId: null,
     programWeek: null,
     programDay: null,
+    isPlan,
     startedAt: null,
     finishedAt: null,
     exercises: [],
@@ -140,14 +140,16 @@ export function localSets(exercise, sets, position, ids, now) {
 function programSet(values, id, exerciseId, order) {
   const rpe = parseFloat(values.rpe);
   const backoff = parseFloat(values.backoffPercent);
+  const weight = parseFloat(values.weight);
+  const hasWeight = Number.isFinite(weight);
   return {
     id,
-    weight: parseFloat(values.weight) || 0,
+    weight: hasWeight ? weight : null,
     reps: parseInt(values.reps) || 0,
     rpe: Number.isFinite(rpe) ? rpe : null,
     isWarmup: values.isWarmup === true,
     isDrop: values.isDrop === true && values.isWarmup !== true,
-    isDone: values.isDone !== false,
+    isDone: values.isDone !== false && hasWeight,
     completedAt: null,
     backoffPercent: backoff > 0 && backoff < 100 ? backoff : null,
     order,
