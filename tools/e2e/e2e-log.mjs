@@ -94,7 +94,7 @@ const next = {
     await browser.click(`document.querySelector('button[aria-label="Opcije treninga"]')`);
     await browser.click(`__e2e.byText('button', 'Spremi kao predložak')`);
   },
-  stepUp: (name) => `${card(name)}.querySelector('button[aria-label="Više kilograma"]')`,
+  stepUp: (name) => `${card(name)}.querySelector('button[aria-label="Kilaža više za 2,5 kg"]')`,
 };
 const ui = layout === "new" ? next : old;
 
@@ -290,12 +290,29 @@ try {
     await type(ui.rpe(card("Bench press")), "");
   });
 
-  await step("the weight stepper adds a kilogram", async () => {
-    await type(ui.weight(card("Bench press")), "100");
+  await step("the weight stepper starts at the last set's weight and adds 2,5 kg", async () => {
+    const weight = () => evaluate(`${ui.weight(card("Bench press"))}.value`);
     await click(ui.stepUp("Bench press"));
-    const weight = await evaluate(`${ui.weight(card("Bench press"))}.value`);
-    expect(weight === "101", `weight is "${weight}"`);
+    expect((await weight()) === "100", `from empty: "${await weight()}"`);
+    await click(ui.stepUp("Bench press"));
+    expect((await weight()) === "102,5", `after another tap: "${await weight()}"`);
     await type(ui.weight(card("Bench press")), "");
+  });
+
+  await step("Kopiraj dolje on the card copies the last set below it, as a plan", async () => {
+    await click(`__e2e.byText('button', 'Kopiraj dolje', ${card("Bench press")})`);
+    await waitFor(`__e2e.rows(${card("Bench press")}).length === 2`, "the copy");
+    await click(`__e2e.byText('button', 'Kopiraj dolje', ${card("Bench press")})`);
+    await waitFor(`__e2e.rows(${card("Bench press")}).length === 3`, "the second copy");
+    const sets = (await workoutOf(today)).exercises[0].sets;
+    for (const copy of sets.slice(1)) {
+      expect(copy.weight === 100 && copy.reps === 5 && copy.rpe === 8 && !copy.isDone, `the copy: ${JSON.stringify(copy)}`);
+    }
+    for (const left of [2, 1]) {
+      await openSheet("Bench press", left);
+      await click(`__e2e.byText('button', 'Obriši set', ${dialog})`);
+      await waitFor(`!${dialog} && __e2e.rows(${card("Bench press")}).length === ${left}`, "the copy gone");
+    }
   });
 
   await step("a set is duplicated from its sheet, as a plan to tick off", async () => {
@@ -436,7 +453,9 @@ try {
       await type(ui.weight(card("Čučanj")), "102,5");
       await click(ui.stepUp("Čučanj"));
       const weight = await evaluate(`${ui.weight(card("Čučanj"))}.value`);
-      expect(weight === "103,5", `weight is "${weight}"`);
+      expect(weight === "105", `weight is "${weight}"`);
+      await click(`${card("Čučanj")}.querySelector('form button[aria-label="Kilaža manje za 2,5 kg"]')`);
+      expect((await evaluate(`${ui.weight(card("Čučanj"))}.value`)) === "102,5", "the comma is gone after −");
       await type(ui.weight(card("Čučanj")), "");
     });
 
@@ -463,15 +482,15 @@ try {
       evaluate(`(() => { const el = ${formButton(label)}; return !!el && el.getClientRects().length > 0; })()`);
     const valueOf = (field) => evaluate(`${ui[field](card("Čučanj"))}.value`);
     if (phone) {
-      await step("on a phone reps and RPE step with − and +: from 5 and 8 when empty, RPE up to 10", async () => {
+      await step("on a phone reps and RPE step with − and +: from the last set's reps and RPE 8 when empty, RPE up to 10", async () => {
         await type(ui.reps(card("Čučanj")), "");
         await type(ui.rpe(card("Čučanj")), "");
         await click(formButton("Jedno ponavljanje više"));
-        expect((await valueOf("reps")) === "5", `reps from empty: ${await valueOf("reps")}`);
+        expect((await valueOf("reps")) === "3", `reps from empty: ${await valueOf("reps")}`);
         await click(formButton("Jedno ponavljanje više"));
         await click(formButton("Jedno ponavljanje više"));
         await click(formButton("Jedno ponavljanje manje"));
-        expect((await valueOf("reps")) === "6", `reps after + + −: ${await valueOf("reps")}`);
+        expect((await valueOf("reps")) === "4", `reps after + + −: ${await valueOf("reps")}`);
         await click(formButton("RPE više za 0,5"));
         expect((await valueOf("rpe")) === "8", `RPE from empty: ${await valueOf("rpe")}`);
         for (let tap = 0; tap < 5; tap += 1) await click(formButton("RPE više za 0,5"));
@@ -484,7 +503,7 @@ try {
         await waitFor(`__e2e.rows(${card("Čučanj")}).length === 5`, "the fifth Čučanj row");
         const squat = (await workoutOf(today)).exercises.find((exercise) => exercise.name === "Čučanj");
         const saved = squat.sets.at(-1);
-        expect(saved.weight === 100 && saved.reps === 6 && saved.rpe === 9.5, `saved: ${JSON.stringify(saved)}`);
+        expect(saved.weight === 100 && saved.reps === 4 && saved.rpe === 9.5, `saved: ${JSON.stringify(saved)}`);
         await browser.screenshot(join(shots, "phone-steppers.png"));
       });
     } else {
@@ -492,7 +511,7 @@ try {
         for (const label of ["Jedno ponavljanje više", "Jedno ponavljanje manje", "RPE više za 0,5", "RPE manje za 0,5"]) {
           expect(!(await visible(label)), `"${label}" shows on a computer`);
         }
-        expect(await visible("Više kilograma"), "the weight's + is gone on a computer");
+        expect(await visible("Kilaža više za 2,5 kg"), "the weight's + is gone on a computer");
       });
     }
   }

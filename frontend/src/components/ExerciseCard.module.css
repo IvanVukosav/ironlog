@@ -493,6 +493,10 @@
   color: var(--color-accent);
 }
 
+.planActions + .addSet {
+  margin-top: 12px;
+}
+
 /* Weight, reps and RPE under their labels, then the button that logs them. */
 
 .addSet {

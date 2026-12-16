@@ -19,25 +19,18 @@ import {
   formatNumber,
   formatPercent,
   formatWeight,
-  parseDecimal,
   stepNumber,
   toDecimalText,
   toInputText,
 } from "../utils/numbers";
 import { backoffUpdates } from "../utils/backoffSets";
 import { buildWarmupSets, loadPlateSetup } from "../utils/plates";
+import { formStart, REPS_STEP, RPE_STEP, WEIGHT_STEP_KG } from "../utils/setSteps";
 import { useDragReorder } from "../hooks/useDragReorder";
 import Icon from "./Icon";
 import SetSheet from "./SetSheet";
 import styles from "./ExerciseCard.module.css";
 
-const WEIGHT_STEP_KG = 1;
-const MINIMUM_WEIGHT_KG = 0;
-// − and + for reps and RPE on a phone: how far a tap moves them, and where an empty one starts.
-const REPS_STEP = 1;
-const REPS_START = 5;
-const RPE_STEP = 0.5;
-const RPE_START = 8;
 const E1RM_DECIMAL_PLACES = 1;
 // The set forms hold what was typed, so their fields are strings.
 const EMPTY_SET = { weight: "", reps: "", rpe: "", isWarmup: false, isDrop: false };
@@ -76,27 +69,24 @@ function toSetValues(form) {
 const isComplete = (form, weightOptional) =>
   form.reps.trim() !== "" && (weightOptional || form.weight.trim() !== "");
 
-// Weight, reps and RPE, each under its label. The weight has − and + for 1 kg steps. On a phone
-// each is a row of its own with − and + (reps and RPE get theirs only there), as in Kalkulator.
-function SetFields({ values, onChange }) {
+// Weight, reps and RPE, each under its label. The weight has − and +. On a phone each is a row of
+// its own with − and + (reps and RPE get theirs only there), as in Kalkulator. An empty field
+// starts at its number in `start` ({ weight, reps, rpe }).
+function SetFields({ values, start, onChange }) {
   const { t, i18n } = useTranslation();
   const id = useId();
   const change = (field) => (event) => onChange({ ...values, [field]: event.target.value });
-  // − and + for reps (whole, from 5 when empty) and RPE (from 8, within 1 to 10).
-  const stepField = (field, amount, options) => {
-    const next = stepNumber(values[field], amount, options);
-    onChange({
-      ...values,
-      [field]: field === "reps" ? String(next) : toInputText(next, i18n.language),
-    });
+  const step = (field, amount, limits) => {
+    const next = stepNumber(values[field], amount, { start: start[field], ...limits });
+    onChange({ ...values, [field]: toInputText(next, i18n.language) });
   };
-  const phoneSteps = (field, by, options, labels) => [
+  const phoneSteps = (field, by, limits, labels) => [
     <button
       key="less"
       type="button"
       className={`${styles.stepButton} ${styles.phoneStep}`}
       aria-label={labels.less}
-      onClick={() => stepField(field, -by, options)}
+      onClick={() => step(field, -by, limits)}
     >
       <Icon name="minus" size={18} />
     </button>,
@@ -105,7 +95,7 @@ function SetFields({ values, onChange }) {
       type="button"
       className={`${styles.stepButton} ${styles.phoneStep}`}
       aria-label={labels.more}
-      onClick={() => stepField(field, by, options)}
+      onClick={() => step(field, by, limits)}
     >
       <Icon name="plus" size={18} />
     </button>,
@@ -113,28 +103,20 @@ function SetFields({ values, onChange }) {
   const [lessReps, moreReps] = phoneSteps(
     "reps",
     REPS_STEP,
-    { start: REPS_START, min: 0 },
+    { min: 0 },
     { less: t("log.lessReps"), more: t("log.moreReps") },
   );
   const rpeStep = formatNumber(RPE_STEP, i18n.language);
   const [lessRpe, moreRpe] = phoneSteps(
     "rpe",
     RPE_STEP,
-    { start: RPE_START, min: MIN_RPE, max: MAX_RPE },
+    { min: MIN_RPE, max: MAX_RPE },
     {
       less: t("log.lessRpeBy", { step: rpeStep }),
       more: t("log.moreRpeBy", { step: rpeStep }),
     },
   );
-
-  const stepWeight = (amount) => {
-    const current = parseDecimal(values.weight);
-    const next = String(
-      Math.max((Number.isNaN(current) ? 0 : current) + amount, MINIMUM_WEIGHT_KG),
-    );
-    // A weight typed with a decimal comma keeps its comma.
-    onChange({ ...values, weight: values.weight.includes(",") ? next.replace(".", ",") : next });
-  };
+  const weightStep = formatNumber(WEIGHT_STEP_KG, i18n.language);
 
   // Each label names its input with htmlFor: a label wrapped around the weight's buttons would
   // name the first button instead, and a click on its text would press it.
@@ -148,8 +130,8 @@ function SetFields({ values, onChange }) {
           <button
             type="button"
             className={styles.stepButton}
-            aria-label={t("log.lessWeight")}
-            onClick={() => stepWeight(-WEIGHT_STEP_KG)}
+            aria-label={t("log.lessWeightBy", { step: weightStep })}
+            onClick={() => step("weight", -WEIGHT_STEP_KG)}
           >
             <Icon name="minus" size={18} />
           </button>
@@ -164,8 +146,8 @@ function SetFields({ values, onChange }) {
           <button
             type="button"
             className={styles.stepButton}
-            aria-label={t("log.moreWeight")}
-            onClick={() => stepWeight(WEIGHT_STEP_KG)}
+            aria-label={t("log.moreWeightBy", { step: weightStep })}
+            onClick={() => step("weight", WEIGHT_STEP_KG)}
           >
             <Icon name="plus" size={18} />
           </button>
@@ -471,8 +453,8 @@ function Exercise({
     });
 
   // While sets are still planned, they are ticked off rather than typed: the form gives way to
-  // "add a set like the last one" and, for a first exercise without them, warm-ups. A plan being
-  // made keeps the form, since that is where its sets are typed.
+  // "Copy down" alone and, for a first exercise without them, warm-ups. A plan being made keeps
+  // the form, since that is where its sets are typed.
   const hasPlan = !isPlanning && exercise.sets.some((workoutSet) => !workoutSet.isDone);
   const isMainSet = (workoutSet) => !workoutSet.isWarmup && !workoutSet.isDrop;
   const lastWorkingSet = exercise.sets.findLast(isMainSet);
@@ -481,17 +463,6 @@ function Exercise({
     firstWorkingSet && !exercise.sets.some((workoutSet) => workoutSet.isWarmup)
       ? buildWarmupSets(firstWorkingSet.weight, plateSetup)
       : [];
-
-  const addPlannedSet = () => {
-    const model = lastWorkingSet ?? exercise.sets.at(-1);
-    actions.addSet(exercise.id, {
-      weight: model.weight,
-      reps: model.reps,
-      rpe: null,
-      isWarmup: false,
-      isDone: isDoneWhenAdded(model.weight),
-    });
-  };
 
   const addWarmups = () =>
     actions.addSets(
@@ -710,13 +681,17 @@ function Exercise({
 
       {setRows.length > 0 && <ol className={styles.setList}>{setRows}</ol>}
 
-      {hasPlan ? (
+      {exercise.sets.length > 0 && (
         <div className={styles.planActions}>
-          <button type="button" className={styles.planButton} onClick={addPlannedSet}>
-            <Icon name="plus" size={18} />
-            {t("log.addPlannedSet")}
+          <button
+            type="button"
+            className={styles.planButton}
+            onClick={() => duplicateSet(lastWorkingSet ?? exercise.sets.at(-1))}
+          >
+            <Icon name="copy" size={18} />
+            {t("log.duplicateSet")}
           </button>
-          {warmupSets.length > 0 && (
+          {hasPlan && warmupSets.length > 0 && (
             <button
               type="button"
               className={styles.planButton}
@@ -728,7 +703,9 @@ function Exercise({
             </button>
           )}
         </div>
-      ) : (
+      )}
+
+      {!hasPlan && (
         <form
           className={styles.addSet}
           onSubmit={(event) => {
@@ -736,7 +713,11 @@ function Exercise({
             if (isComplete(set, isPlanning) && !isAdding) addSet();
           }}
         >
-          <SetFields values={set} onChange={setSet} />
+          <SetFields
+            values={set}
+            start={formStart(lastWorkingSet, lastWorkingSets)}
+            onChange={setSet}
+          />
           <button
             type="submit"
             data-action="add-set"

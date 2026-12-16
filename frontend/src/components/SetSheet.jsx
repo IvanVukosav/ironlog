@@ -5,17 +5,11 @@ import Icon from "./Icon";
 import StepperField from "./StepperField";
 import SwitchRow from "./SwitchRow";
 import { formatNumber, toDecimalText, toInputText } from "../utils/numbers";
+import { REPS_STEP, RPE_START, RPE_STEP, WEIGHT_START_KG, WEIGHT_STEP_KG } from "../utils/setSteps";
 import styles from "./SetSheet.module.css";
 
-const WEIGHT_STEP_KG = 2.5;
-// A weight stepped from an empty field, in a set that has none yet, starts at the empty bar.
-const WEIGHT_START_KG = 20;
-const REPS_STEP = 1;
-const RPE_STEP = 0.5;
 const RPE_MIN = 1;
 const RPE_MAX = 10;
-// An RPE stepped from an empty field starts here.
-const RPE_START = 8;
 // Steps add up in floating point (0,1 + 0,2), so results are rounded to this many decimals.
 const STEP_DECIMALS = 2;
 
