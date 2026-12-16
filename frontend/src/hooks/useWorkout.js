@@ -183,7 +183,7 @@ export function useWorkout(date) {
         json: { date: to },
         change: () => null,
       }),
-    // `fields` is { name }, { notes }, { startedAt } or { finishedAt } (null to carry on).
+    // `fields` is { name }, { notes }, or the clock's: startedAt, pausedAt, pausedMs, finishedAt.
     updateWorkout: (fields) =>
       run({
         method: "PATCH",

@@ -17,6 +17,30 @@
   padding: 10px 10px 10px 16px;
 }
 
+/* Starts, pauses and resumes the clock. The accent asks for a tap only while the clock stands. */
+.clockButton,
+.clockButtonStart {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--button-radius);
+  cursor: pointer;
+}
+
+.clockButton {
+  background: var(--color-border);
+  color: var(--color-text);
+}
+
+.clockButtonStart {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
 .time {
   flex: none;
   display: flex;
@@ -78,4 +102,17 @@
   composes: button buttonSecondary from "../styles/shared.module.css";
   flex: none;
   min-height: 44px;
+}
+
+/* A narrow phone has the clock's button, the clock, the sets and "Finish" in one row: they sit
+   closer, and the sets' text takes a second line rather than run under the button. */
+@media (max-width: 400px) {
+  .bar {
+    gap: 8px;
+    padding-left: 10px;
+  }
+
+  .progress .label {
+    white-space: normal;
+  }
 }

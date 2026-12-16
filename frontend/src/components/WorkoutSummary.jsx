@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchJson } from "../api";
 import { useReportError } from "../hooks/useReportError";
-import { splitDuration, summarizeWorkout } from "../utils/activeWorkout";
+import { elapsedMs, splitDuration, summarizeWorkout } from "../utils/activeWorkout";
 import { formatWeekdayDate } from "../utils/dates";
 import { formatNumber, formatVolume } from "../utils/numbers";
 import Icon from "./Icon";
@@ -36,9 +36,10 @@ function WorkoutSummary({ workout, formula, onDone, onContinue }) {
   }, [reportError]);
 
   const summary = summarizeWorkout(workout, previousSets ?? [], formula);
-  const { hours, minutes } = splitDuration(openedAt - Date.parse(workout.startedAt));
-  const duration =
+  const { hours, minutes } = splitDuration(elapsedMs(workout, openedAt));
+  const measured =
     hours > 0 ? t("log.durationHours", { hours, minutes }) : t("log.durationMinutes", { minutes });
+  const duration = workout.startedAt ? measured : "—";
   const e1rm = (value) => formatNumber(value, language, { maxDecimals: E1RM_DECIMALS });
 
   return (

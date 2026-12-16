@@ -18,10 +18,14 @@ model Workout {
   programDay  Int?
   // Made with "Složi trening": until it starts, a set typed in is a plan, not a set done.
   isPlan     Boolean   @default(false)
-  // Set by the first set done during the day itself and by "Finish". A workout logged afterwards
-  // has neither, and one still going has no finishedAt.
+  // Its clock: startedAt is set by the start button and finishedAt by "Finish". One whose clock
+  // was never started has no startedAt, and one still going has no finishedAt.
   startedAt  DateTime?
   finishedAt DateTime?
+  // Since when the clock has been paused (null while it runs), and how long the pauses before
+  // this one lasted together.
+  pausedAt   DateTime?
+  pausedMs   Int       @default(0)
   exercises Exercise[]
 
   @@index([date])

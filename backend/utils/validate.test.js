@@ -10,6 +10,7 @@ const {
   parseSet,
   parseSetChange,
   refuseDoneWithoutWeight,
+  parseDurationMs,
   parseOptionalDateTime,
   parseMacros,
 } = require("./validate");
@@ -255,4 +256,12 @@ test("parseSetChange can clear a weight, and refuseDoneWithoutWeight checks the 
   assert.throws(() => refuseDoneWithoutWeight({ isDone: true, weight: null }), isBadRequest);
   assert.doesNotThrow(() => refuseDoneWithoutWeight({ isDone: false, weight: null }));
   assert.doesNotThrow(() => refuseDoneWithoutWeight({ isDone: true, weight: 0 }));
+});
+
+test("parseDurationMs takes whole milliseconds from 0 on, and refuses the rest", () => {
+  assert.equal(parseDurationMs(0, "pausedMs"), 0);
+  assert.equal(parseDurationMs(90500, "pausedMs"), 90500);
+  for (const bad of [-1, 1.5, NaN, "90500", null, undefined]) {
+    assert.throws(() => parseDurationMs(bad, "pausedMs"), isBadRequest, `accepted ${bad}`);
+  }
 });

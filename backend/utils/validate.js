@@ -177,6 +177,14 @@ function parseOptionalDateTime(value, name) {
   return date;
 }
 
+// A length of time in whole milliseconds, 0 or more.
+function parseDurationMs(value, name) {
+  if (!Number.isInteger(value) || value < 0) {
+    throw new HttpError(400, `${name} must be a whole number of 0 or more`);
+  }
+  return value;
+}
+
 // A food item or a food template: a name and four numbers.
 function parseMacros(body) {
   const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -200,5 +208,6 @@ module.exports = {
   parseBoolean,
   refuseDoneWithoutWeight,
   parseOptionalDateTime,
+  parseDurationMs,
   parseMacros,
 };

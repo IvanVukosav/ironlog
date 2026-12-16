@@ -11,6 +11,7 @@ const {
   parseBoolean,
   refuseDoneWithoutWeight,
   parseOptionalDateTime,
+  parseDurationMs,
 } = require("../utils/validate");
 const { DONE_SET, TRAINED_WORKOUT } = require("../utils/doneSets");
 const { HttpError } = require("../utils/errorHandler");
@@ -142,6 +143,8 @@ router.patch("/:id", async (req, res) => {
   if ("notes" in body) data.notes = body.notes?.trim() || null;
   if ("startedAt" in body) data.startedAt = parseOptionalDateTime(body.startedAt, "startedAt");
   if ("finishedAt" in body) data.finishedAt = parseOptionalDateTime(body.finishedAt, "finishedAt");
+  if ("pausedAt" in body) data.pausedAt = parseOptionalDateTime(body.pausedAt, "pausedAt");
+  if ("pausedMs" in body) data.pausedMs = parseDurationMs(body.pausedMs, "pausedMs");
   const workout = await prisma.workout.update({ where: { id: parseId(req.params.id) }, data });
   res.json(workout);
 });

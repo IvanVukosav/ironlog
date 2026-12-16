@@ -90,6 +90,8 @@ const ICONS = {
   ),
   // A lightning bolt: the camera's light.
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
+  play: <path d="M7 4.5v15l12-7.5z" />,
+  pause: <path d="M8 5v14M16 5v14" />,
   // An arrow going round: a past workout done again.
   repeat: (
     <>

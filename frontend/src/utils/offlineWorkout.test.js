@@ -144,6 +144,10 @@ describe("a workout worked out without a connection", () => {
       name: "Push dan",
     });
     expect("exercises" in localWorkoutChange(workout, { notes: "" })).toBe(false);
+    expect(localWorkoutChange(workout, { pausedAt: NOW, pausedMs: 5000 })).toMatchObject({
+      pausedAt: NOW,
+      pausedMs: 5000,
+    });
     expect(localExercise(workout, " Čučanj ", -2)).toMatchObject({
       id: -2,
       name: "Čučanj",

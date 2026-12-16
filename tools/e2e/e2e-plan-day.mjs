@@ -214,8 +214,8 @@ try {
     const saved = await workoutOf(today);
     const [set] = saved.exercises[0].sets;
     expect(set.weight === 60 && set.isDone === true, `set: ${JSON.stringify(set)}`);
-    await waitFor(`${pageText}.includes('Završi')`, "the workout running");
-    expect((await workoutOf(today)).startedAt !== null, "the workout didn't start");
+    await waitFor(`${pageText}.includes('Završi')`, "Finish, with a set done");
+    expect((await workoutOf(today)).startedAt === null, "the tick started the clock");
   });
 
   await step("a started workout no longer offers to move", async () => {

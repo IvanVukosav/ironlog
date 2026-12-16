@@ -3,10 +3,12 @@ import {
   AUTO_CLOSE_AFTER_MS,
   canMove,
   countSets,
+  elapsedMs,
   findNextSet,
   formatClock,
   isPlanning,
   lastActivity,
+  resumedClock,
   shouldAutoClose,
   splitDuration,
   summarizeWorkout,
@@ -98,6 +100,43 @@ describe("lastActivity and shouldAutoClose", () => {
     expect(
       shouldAutoClose({ ...trained, finishedAt: lastSetAt }, last + 2 * AUTO_CLOSE_AFTER_MS),
     ).toBe(false);
+  });
+});
+
+describe("elapsedMs and resumedClock", () => {
+  const minute = 60 * 1000;
+  const startedAt = "2026-11-16T17:00:00.000Z";
+  const at = (minutes) => Date.parse(startedAt) + minutes * minute;
+  const iso = (minutes) => new Date(at(minutes)).toISOString();
+
+  it("runs from the start, and not at all before it", () => {
+    expect(elapsedMs(workout([], { startedAt }), at(10))).toBe(10 * minute);
+    expect(elapsedMs(workout([]), at(10))).toBe(0);
+  });
+
+  it("stands still while paused, and leaves the earlier pauses out", () => {
+    const paused = workout([], { startedAt, pausedAt: iso(20), pausedMs: 5 * minute });
+    expect(elapsedMs(paused, at(21))).toBe(15 * minute);
+    expect(elapsedMs(paused, at(90))).toBe(15 * minute);
+  });
+
+  it("carries on from where it was paused", () => {
+    const paused = workout([], { startedAt, pausedAt: iso(20), pausedMs: 5 * minute });
+    const change = resumedClock(paused, at(30));
+    expect(change).toEqual({ pausedAt: null, pausedMs: 15 * minute });
+    expect(elapsedMs({ ...paused, ...change }, at(31))).toBe(16 * minute);
+    expect(resumedClock(workout([], { startedAt }), at(30))).toEqual({});
+  });
+
+  it("ends with the workout, or with the pause it was finished in", () => {
+    expect(elapsedMs(workout([], { startedAt, finishedAt: iso(40) }), at(90))).toBe(40 * minute);
+    const inPause = workout([], { startedAt, pausedAt: iso(30), finishedAt: iso(40) });
+    expect(elapsedMs(inPause, at(90))).toBe(30 * minute);
+  });
+
+  it("is never negative, and takes a workout kept on the phone before there were pauses", () => {
+    expect(elapsedMs(workout([], { startedAt, pausedMs: 9 * minute }), at(5))).toBe(0);
+    expect(resumedClock(workout([], { startedAt, pausedAt: iso(5) }), at(6)).pausedMs).toBe(minute);
   });
 });
 

@@ -179,14 +179,17 @@
     "programTag": "{{name}} · W{{week}} D{{day}}",
     "durationLabel": "Duration",
     "finishedLabel": "Finished",
+    "pausedLabel": "Paused",
+    "startClock": "Start the clock",
+    "pauseClock": "Pause the clock",
+    "resumeClock": "Resume the clock",
     "setsProgress_one": "{{done}} of {{count}} set",
     "setsProgress_other": "{{done}} of {{count}} sets",
     "setsDone_one": "{{count}} set",
     "setsDone_other": "{{count}} sets",
     "finish": "Finish",
     "resume": "Resume",
-    "planHint": "This is today's plan. Tick a set off once you have done it, and the clock starts.",
-    "freeHint": "Type the weight and reps and press Add set. The clock starts with the first set.",
+    "planHint": "This is today's plan. Tick a set off once you have done it. The clock starts only when you press the button by Duration.",
     "setNumberLabel": "Set {{number}}",
     "setOptions": "{{set}}: edit and options",
     "markDone": "Mark as done: {{set}}",
@@ -657,7 +660,7 @@
     "chip": "Plan",
     "otherDay": "Plan a workout for another day",
     "pickDayHint": "Pick a day for the plan. Nothing starts until you mark the first set as done.",
-    "hint": "This is a plan. The sets you add wait for you to mark them as done, and you can leave the weight empty and enter it at the workout. The time starts with the first set done."
+    "hint": "This is a plan. The sets you add wait for you to mark them as done, and you can leave the weight empty and enter it at the workout. The clock starts only when you press the button by Duration."
   },
   "dayPicker": {
     "close": "Close the day list",

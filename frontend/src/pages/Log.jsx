@@ -25,7 +25,9 @@ import {
   findNextSet,
   isPlanning,
   lastActivity,
+  resumedClock,
   shouldAutoClose,
+  STOPPED_CLOCK,
 } from "../utils/activeWorkout";
 import { DEFAULT_E1RM_FORMULA } from "../utils/oneRepMax";
 import { formatWeekdayDate, todayKey } from "../utils/dates";
@@ -78,9 +80,7 @@ function Log() {
   const showWorkoutNotes = Boolean(workout?.notes) || notesOpenFor === workout?.id;
   const restTimer = useRestTimer();
   const [showSummary, setShowSummary] = useState(false);
-  // The workouts whose start was already asked for, and those that closed themselves, so a
-  // second answer arriving meanwhile does not send it again.
-  const startRequestedFor = useRef(null);
+  // The workout that closed itself, so a second answer arriving meanwhile does not send it again.
   const autoClosedFor = useRef(null);
 
   const today = todayKey();
@@ -103,15 +103,11 @@ function Log() {
       reps: set.reps,
     })}`;
 
-  // A set just became done. On its own day the workout's clock starts with the first one, and
-  // every one starts the rest, named after the set that follows it, except before a drop set,
-  // which comes straight after: the rest waits for the last drop.
+  // A set just became done. On its own day it starts the rest, named after the set that follows it,
+  // except before a drop set, which comes straight after: the rest waits for the last drop. The
+  // workout's clock is left alone: only its own button starts it.
   const onSetDone = (saved) => {
     if (!isToday || !workout || workout.finishedAt) return;
-    if (!workout.startedAt && startRequestedFor.current !== workout.id) {
-      startRequestedFor.current = workout.id;
-      actions.updateWorkout({ startedAt: saved.completedAt ?? new Date().toISOString() });
-    }
     const following = findNextSet(withSetChanged(workout, saved));
     if (following?.set.isDrop && following.exercise.id === saved.exerciseId) {
       restTimer.skip();
@@ -120,9 +116,15 @@ function Log() {
     restTimer.start(restSeconds, following ? describeSet(following) : null);
   };
 
-  // A workout left started for hours closes itself at its last done set, as "Finish" would.
+  // A workout left started for hours closes itself at its last done set, as "Finish" would. With
+  // nothing done there is nothing to close, and finishing would delete its plan: only the clock
+  // goes back.
   const autoClose = useEffectEvent((current) => {
     autoClosedFor.current = current.id;
+    if (countSets(current).done === 0) {
+      actions.updateWorkout(STOPPED_CLOCK);
+      return;
+    }
     actions.finishWorkout(new Date(lastActivity(current)).toISOString());
   });
   useEffect(() => {
@@ -130,6 +132,10 @@ function Log() {
       autoClose(workout);
     }
   }, [workout]);
+
+  const startClock = () => actions.updateWorkout({ startedAt: new Date().toISOString() });
+  const pauseClock = () => actions.updateWorkout({ pausedAt: new Date().toISOString() });
+  const resumeClock = () => actions.updateWorkout(resumedClock(workout, Date.now()));
 
   const finishWorkout = async () => {
     if (!(await actions.finishWorkout())) return;
@@ -525,8 +531,13 @@ function Log() {
         <WorkoutStatus
           workout={workout}
           isToday={isToday}
+          onStartClock={startClock}
+          onPauseClock={pauseClock}
+          onResumeClock={resumeClock}
           onFinish={() => setShowSummary(true)}
-          onResume={() => actions.updateWorkout({ finishedAt: null })}
+          onResume={() =>
+            actions.updateWorkout({ finishedAt: null, ...resumedClock(workout, Date.now()) })
+          }
         />
       )}
 
@@ -536,11 +547,7 @@ function Log() {
         isToday &&
         !workout.startedAt &&
         setCounts.total > 0 &&
-        setCounts.done === 0 && (
-          <p className={styles.hint}>
-            {setCounts.planned > 0 ? t("log.planHint") : t("log.freeHint")}
-          </p>
-        )}
+        setCounts.done === 0 && <p className={styles.hint}>{t("log.planHint")}</p>}
 
       {workout && (
         <div>
@@ -818,7 +825,7 @@ function Log() {
         />
       )}
 
-      {showSummary && workout?.startedAt && (
+      {showSummary && workout && (
         <WorkoutSummary
           workout={workout}
           formula={formula}

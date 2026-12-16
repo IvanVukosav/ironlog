@@ -179,6 +179,10 @@
     "programTag": "{{name}} · T{{week}} D{{day}}",
     "durationLabel": "Trajanje",
     "finishedLabel": "Završeno",
+    "pausedLabel": "Pauzirano",
+    "startClock": "Pokreni sat",
+    "pauseClock": "Pauziraj sat",
+    "resumeClock": "Nastavi sat",
     "setsProgress_one": "{{done}} od {{count}} seta",
     "setsProgress_few": "{{done}} od {{count}} seta",
     "setsProgress_other": "{{done}} od {{count}} setova",
@@ -187,8 +191,7 @@
     "setsDone_other": "{{count}} setova",
     "finish": "Završi",
     "resume": "Nastavi",
-    "planHint": "Ovo je plan za danas. Kad odradiš set, klikni kvačicu i tad kreće trajanje.",
-    "freeHint": "Upiši kilažu i ponavljanja i klikni Dodaj set. Trajanje kreće s prvim setom.",
+    "planHint": "Ovo je plan za danas. Kad odradiš set, klikni kvačicu. Sat kreće tek kad klikneš gumb uz Trajanje.",
     "setNumberLabel": "Set {{number}}",
     "setOptions": "{{set}}: uredi i mogućnosti",
     "markDone": "Označi kao odrađen: {{set}}",
@@ -671,7 +674,7 @@
     "chip": "Plan",
     "otherDay": "Složi trening za drugi dan",
     "pickDayHint": "Izaberi dan za plan. Ništa ne kreće dok ne označiš prvi set kao odrađen.",
-    "hint": "Ovo je plan. Setovi koje dodaš čekaju da ih označiš kao odrađene, a kilažu možeš ostaviti praznu i upisati je na treningu. Trajanje kreće s prvim odrađenim setom."
+    "hint": "Ovo je plan. Setovi koje dodaš čekaju da ih označiš kao odrađene, a kilažu možeš ostaviti praznu i upisati je na treningu. Sat kreće tek kad klikneš gumb uz Trajanje."
   },
   "dayPicker": {
     "close": "Zatvori izbor dana",

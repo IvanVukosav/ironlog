@@ -46,11 +46,13 @@ export function localWorkout(date, id, isPlan = false) {
     isPlan,
     startedAt: null,
     finishedAt: null,
+    pausedAt: null,
+    pausedMs: 0,
     exercises: [],
   };
 }
 
-/** The workout's row with `fields` changed: { name }, { notes }, { startedAt }, { finishedAt }. */
+/** The workout's row with `fields` changed: { name }, { notes }, or its clock's (startedAt…). */
 export function localWorkoutChange(workout, fields) {
   // The row comes without its exercises.
   const changed = { ...workout };
@@ -59,6 +61,8 @@ export function localWorkoutChange(workout, fields) {
   if ("notes" in fields) changed.notes = fields.notes?.trim() || null;
   if ("startedAt" in fields) changed.startedAt = fields.startedAt;
   if ("finishedAt" in fields) changed.finishedAt = fields.finishedAt;
+  if ("pausedAt" in fields) changed.pausedAt = fields.pausedAt;
+  if ("pausedMs" in fields) changed.pausedMs = fields.pausedMs;
   return changed;
 }
 

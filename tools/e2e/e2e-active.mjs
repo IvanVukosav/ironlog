@@ -40,6 +40,7 @@ const tick = (name, index) => `${row(name, index)}.querySelector('button[aria-pr
 const badge = (name, index) => `${row(name, index)}.querySelector('[class*="_setNumber_"]').textContent.trim()`;
 const dialog = `document.querySelector('[role="dialog"]')`;
 const restBar = `document.querySelector('section[aria-label="Odmor"]')`;
+const clockButton = (label) => `document.querySelector('button[aria-label=${JSON.stringify(label)}]')`;
 const strip = `document.querySelector('[class*="_sticky_"]')`;
 const textOf = (expression) => `((${expression})?.innerText ?? '').replace(/\\s+/g, ' ').trim()`;
 const button = (text, root = "document") => `__e2e.byText('button', ${q(text)}, ${root})`;
@@ -132,7 +133,7 @@ try {
     expect(!(await evaluate(`!!${card("Čučanj")}.querySelector('button[aria-label="Dodaj zagrijavanje za Čučanj"]')`)), "warm-ups are offered again");
   });
 
-  await step("the first tick starts the workout and the rest, which names the next set", async () => {
+  await step("the first tick starts the rest, which names the next set, and leaves the clock alone", async () => {
     await click(tick("Čučanj", 0));
     await waitFor(`${tick("Čučanj", 0)}.getAttribute('aria-pressed') === 'true'`, "the first set done");
     await waitFor(restBar, "the rest bar");
@@ -143,9 +144,48 @@ try {
     await waitFor(`${button("Završi")}`, "the Finish button");
     expect(!(await evaluate(bodyHas("Ovo je plan za danas"))), "the hint stayed");
     const saved = await workoutOf(today);
-    expect(saved.startedAt !== null, "no start saved");
+    expect(saved.startedAt === null, "a tick started the clock");
+    expect((await evaluate(textOf(strip))).includes("Trajanje 0:00"), "the clock moved");
     const first = saved.exercises.find((exercise) => exercise.name === "Čučanj").sets[0];
     expect(first.isDone && first.completedAt, "the tick was not saved");
+  });
+
+  await step("the clock starts with its button, stands still while paused, and carries on", async () => {
+    const clock = async () => {
+      const [, minutes, seconds] = (await evaluate(textOf(strip))).match(/(\d+):(\d\d)/).map(Number);
+      return minutes * 60 + seconds;
+    };
+    await click(clockButton("Pokreni sat"));
+    await waitFor(clockButton("Pauziraj sat"), "the pause button");
+    expect((await workoutOf(today)).startedAt !== null, "no start saved");
+    await sleep(2500);
+    expect((await clock()) >= 1, "the clock does not run");
+
+    await click(clockButton("Pauziraj sat"));
+    await waitFor(clockButton("Nastavi sat"), "the resume button");
+    expect((await evaluate(textOf(strip))).includes("Pauzirano"), "it does not say it is paused");
+    expect((await workoutOf(today)).pausedAt !== null, "no pause saved");
+    const paused = await clock();
+    await sleep(3500);
+    expect((await clock()) === paused, `the clock ran while paused: ${paused} to ${await clock()}`);
+    await browser.screenshot(join(shots, "paused.png"));
+
+    await browser.navigate(`${APP}/log`);
+    await waitFor(clockButton("Nastavi sat"), "the pause after a reload", 15000);
+    expect((await clock()) === paused, "the pause was lost with the reload");
+
+    await click(clockButton("Nastavi sat"));
+    await waitFor(clockButton("Pauziraj sat"), "the pause button again");
+    const resumed = await workoutOf(today);
+    expect(resumed.pausedAt === null && resumed.pausedMs >= 3500, `the pause: ${JSON.stringify([resumed.pausedAt, resumed.pausedMs])}`);
+    expect((await clock()) <= paused + 2, `the pause was counted: ${paused} to ${await clock()}`);
+    await sleep(1500);
+    expect((await clock()) > paused, "the clock did not carry on");
+    // The reload ended the rest; a tick off and on again starts it for the next step.
+    await click(tick("Čučanj", 0));
+    await waitFor(`${tick("Čučanj", 0)}.getAttribute('aria-pressed') === 'false'`, "the set unticked");
+    await click(tick("Čučanj", 0));
+    await waitFor(restBar, "the rest bar");
   });
 
   await step("the rest is longer with +15 and goes away with Preskoči", async () => {
@@ -239,7 +279,7 @@ try {
 
   await browser.screenshot(join(shots, "program.png"));
 
-  await step("a workout of your own logs a set at once, which starts the clock and the rest", async () => {
+  await step("a workout of your own logs a set at once, which starts the rest but not the clock", async () => {
     await api(`/api/workouts/${(await workoutOf(today)).id}`, "DELETE");
     await browser.navigate(`${APP}/log`);
     await waitFor(button("Započni trening"), "the Start button", 15000);
@@ -258,7 +298,32 @@ try {
     await waitFor(`${textOf(strip)}.includes('1 set')`, "one set in the status");
     await waitFor(button("Završi"), "Finish");
     const saved = await workoutOf(today);
-    expect(saved.startedAt !== null && saved.exercises[0].sets[0].isDone, "start or set not saved");
+    expect(saved.startedAt === null, "adding a set started the clock");
+    expect(saved.exercises[0].sets[0].isDone, "the set is not done");
+  });
+
+  await step("a workout whose clock never ran finishes too, with no duration", async () => {
+    await click(button("Završi"));
+    await waitFor(button("Gotovo", dialog), "the summary with its buttons");
+    expect((await evaluate(textOf(dialog))).includes("Trajanje —"), "the summary shows a duration");
+    await click(button("Gotovo", dialog));
+    await waitFor(`!${dialog} && ${textOf(strip)}.includes('Završeno')`, "the finished state");
+    expect((await workoutOf(today)).finishedAt !== null, "not finished");
+  });
+
+  await step("a clock left running with nothing done goes back after hours, and the plan stays", async () => {
+    await api(`/api/workouts/${(await workoutOf(today)).id}`, "DELETE");
+    const left = await api("/api/workouts", "POST", { date: today });
+    await api(`/api/workouts/${left.id}/exercises/bulk`, "POST", {
+      exercises: [{ name: "Veslanje", sets: [{ weight: 60, reps: 10, isDone: false }] }],
+    });
+    const sevenHoursAgo = new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString();
+    await api(`/api/workouts/${left.id}`, "PATCH", { startedAt: sevenHoursAgo });
+    await browser.navigate(`${APP}/log`);
+    await waitFor(clockButton("Pokreni sat"), "the start button again", 15000);
+    const saved = await workoutOf(today);
+    expect(saved.startedAt === null && saved.finishedAt === null, "the clock did not go back");
+    expect(saved.exercises[0]?.sets.length === 1, "the plan was deleted");
   });
 
   await browser.screenshot(join(shots, "own.png"));

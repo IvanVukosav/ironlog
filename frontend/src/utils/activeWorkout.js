@@ -61,6 +61,26 @@ export function shouldAutoClose(workout, nowMs) {
   return last !== null && nowMs - last > AUTO_CLOSE_AFTER_MS;
 }
 
+// The clock of a workout not started: what takes a start, and any pause, back.
+export const STOPPED_CLOCK = { startedAt: null, pausedAt: null, pausedMs: 0 };
+
+// How long the workout has run, in ms: from its start until now, or until its pause or its end,
+// without the pauses before. 0 while the clock was never started.
+export function elapsedMs(workout, nowMs) {
+  if (!workout.startedAt) return 0;
+  const stops = [workout.pausedAt, workout.finishedAt].filter(Boolean).map(Date.parse);
+  const end = Math.min(nowMs, ...stops);
+  return Math.max(0, end - Date.parse(workout.startedAt) - (workout.pausedMs ?? 0));
+}
+
+// What changes in the workout when its paused clock runs again: the pause joins the earlier ones.
+// Nothing for a clock that isn't paused.
+export function resumedClock(workout, nowMs) {
+  if (!workout.pausedAt) return {};
+  const pause = Math.max(0, nowMs - Date.parse(workout.pausedAt));
+  return { pausedAt: null, pausedMs: (workout.pausedMs ?? 0) + pause };
+}
+
 // "38:12", and "1:04:30" from an hour on.
 export function formatClock(ms) {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));

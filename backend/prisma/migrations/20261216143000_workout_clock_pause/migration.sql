@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Workout" ADD COLUMN "pausedAt" DATETIME;
+ALTER TABLE "Workout" ADD COLUMN "pausedMs" INTEGER NOT NULL DEFAULT 0;

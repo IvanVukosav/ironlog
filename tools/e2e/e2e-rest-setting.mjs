@@ -72,7 +72,6 @@ try {
     await waitFor(`${pressed}.getAttribute('aria-pressed') === 'true'`, "the set done");
     await sleep(800);
     expect(!(await evaluate(`!!document.querySelector('section[aria-label="Odmor"]')`)), "a rest started");
-    expect((await api(`/api/workouts?date=${today}`))[0].startedAt !== null, "the clock did not start");
   });
 } finally {
   await api("/api/settings", "PUT", { restSeconds: 120 });
