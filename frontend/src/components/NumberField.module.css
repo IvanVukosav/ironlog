@@ -56,10 +56,12 @@
     box-shadow: var(--input-focus-ring);
   }
 
+  /* A longer name ("Ukupna kilaža (kg)") takes a second line rather than being cut. */
   .stepped .label {
     flex: 1;
     min-width: 0;
     font-size: 0.875rem;
+    white-space: normal;
   }
 
   .stepped .control {
