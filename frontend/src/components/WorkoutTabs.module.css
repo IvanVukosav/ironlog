@@ -1,0 +1,15 @@
+/* The day's workouts, as the chips in Postavke: the one shown has an outline, not the accent. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tab {
+  composes: chip from "../pages/Settings.module.css";
+}
+
+.srOnly {
+  composes: srOnly from "../pages/Log.module.css";
+}

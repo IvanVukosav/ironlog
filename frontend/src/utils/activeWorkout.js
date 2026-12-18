@@ -45,6 +45,15 @@ export function isPlanning(workout, dateKey, today) {
   return canMove(workout) && (workout.isPlan === true || dateKey > today);
 }
 
+// Of a day's workouts (oldest first), the one shown when none was picked: the one under way, else
+// the newest not finished, else the newest. Null for a day without any.
+export function workoutToOpen(workouts) {
+  const unfinished = workouts.filter((workout) => !workout.finishedAt);
+  return (
+    unfinished.find((workout) => workout.startedAt) ?? unfinished.at(-1) ?? workouts.at(-1) ?? null
+  );
+}
+
 // When the workout was last trained, in ms: its latest done set, or its start; null for neither.
 export function lastActivity(workout) {
   const times = allSets(workout)

@@ -223,9 +223,14 @@
     "durationHours": "{{hours}} h {{minutes}} min",
     "durationMinutes": "{{minutes}} min",
     "moveWorkout": "Move to another day",
-    "moveHint": "The workout moves to the day you pick, with all its exercises and sets. A day that already has a workout can't take it for now.",
+    "moveHint": "The workout moves to the day you pick, with all its exercises and sets. A day that already has a workout gets it as one more.",
     "movedTo": "The workout was moved to {{day}}.",
-    "weightToComplete": "Enter the weight and click Done, and the set will be marked as done."
+    "weightToComplete": "Enter the weight and click Done, and the set will be marked as done.",
+    "dayWorkouts": "This day's workouts",
+    "workoutNumber": "Workout {{number}}",
+    "workoutFinished": "finished",
+    "oneMoreWorkout": "One more workout",
+    "oneMoreWorkoutHint": "One more workout for this day."
   },
   "rest": {
     "title": "Rest",
@@ -391,7 +396,6 @@
     "status": "The request failed ({{status}}).",
     "other": "Something went wrong: {{message}}",
     "doneSetWeight": "Enter the weight before you mark the set as done.",
-    "dayTaken": "That day already has a workout. For now a workout can't move to a day that already has one.",
     "workoutStarted": "A workout that has already started can't move to another day."
   },
   "muscleGroups": {

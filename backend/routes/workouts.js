@@ -37,8 +37,10 @@ router.get("/", async (req, res) => {
     });
     return res.json(workouts);
   }
+  // A day's workouts in the order they were made: Trening shows them so.
   const workouts = await prisma.workout.findMany({
     where: date ? { date: getDayRange(parseDateKey(date)) } : undefined,
+    orderBy: { id: "asc" },
     include: WORKOUT_INCLUDE,
   });
   res.json(workouts);
@@ -110,8 +112,7 @@ router.post("/", async (req, res) => {
   res.json(workout);
 });
 
-// Moves a workout that hasn't started to another day. Until a day can hold more than one
-// workout, a day that already has one refuses it.
+// Moves a workout that hasn't started to another day, beside any workout already there.
 router.post("/:id/move", async (req, res) => {
   const workoutId = parseId(req.params.id);
   const date = new Date(parseDateKey(req.body?.date));
@@ -121,11 +122,6 @@ router.post("/:id/move", async (req, res) => {
   if (workout.startedAt || workout.finishedAt || doneSets > 0) {
     throw new HttpError(409, "A workout that has started can't be moved");
   }
-  const taken = await prisma.workout.count({
-    where: { date: getDayRange(date.getTime()), id: { not: workoutId } },
-  });
-  if (taken > 0) throw new HttpError(409, "That day already has a workout");
-
   // A workout moved is a plan wherever it goes, so it is still made, not logged, there.
   const moved = await prisma.workout.update({
     where: { id: workoutId },

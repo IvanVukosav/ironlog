@@ -5,7 +5,6 @@
 const RULES = [
   [/^Weight must be a number of 0 or more$/, "errors.weight"],
   [/^A done set needs a weight$/, "errors.doneSetWeight"],
-  [/^That day already has a workout$/, "errors.dayTaken"],
   [/^A workout that has started can't be moved$/, "errors.workoutStarted"],
   [/^Reps must be a whole number of 0 or more$/, "errors.reps"],
   [

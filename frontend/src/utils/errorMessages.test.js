@@ -47,9 +47,6 @@ describe("errorMessage for plans", () => {
     expect(errorMessage(error("A done set needs a weight"), hr)).toBe(
       "Upiši kilažu prije nego što set označiš kao odrađen.",
     );
-    expect(errorMessage(error("That day already has a workout"), hr)).toBe(
-      "Taj dan već ima trening. Zasad se trening ne može prebaciti na dan koji već ima trening.",
-    );
     expect(errorMessage(error("A workout that has started can't be moved"), en)).toBe(
       "A workout that has already started can't move to another day.",
     );

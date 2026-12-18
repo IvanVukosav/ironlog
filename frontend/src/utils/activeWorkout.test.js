@@ -12,6 +12,7 @@ import {
   shouldAutoClose,
   splitDuration,
   summarizeWorkout,
+  workoutToOpen,
 } from "./activeWorkout";
 
 const set = (id, weight, reps, extra = {}) => ({
@@ -238,5 +239,31 @@ describe("isPlanning", () => {
     const oneDone = workout([{ id: 1, sets: [set(1, 100, 5)] }], { isPlan: true });
     expect(isPlanning(oneDone, TODAY, TODAY)).toBe(false);
     expect(isPlanning(null, TODAY, TODAY)).toBe(false);
+  });
+});
+
+describe("workoutToOpen", () => {
+  const STARTED = "2026-11-16T08:00:00.000Z";
+  const FINISHED = "2026-11-16T09:00:00.000Z";
+  const morning = { id: 1, startedAt: STARTED, finishedAt: FINISHED };
+  const running = { id: 2, startedAt: STARTED, finishedAt: null };
+  const plan = { id: 3, startedAt: null, finishedAt: null };
+  const evening = { id: 4, startedAt: STARTED, finishedAt: FINISHED };
+
+  it("opens the workout under way before a newer plan", () => {
+    expect(workoutToOpen([morning, running, plan])).toBe(running);
+  });
+
+  it("opens the newest not finished when none is under way", () => {
+    expect(workoutToOpen([plan, morning, { ...plan, id: 5 }]).id).toBe(5);
+  });
+
+  it("opens the newest once all are finished", () => {
+    expect(workoutToOpen([morning, evening])).toBe(evening);
+  });
+
+  it("opens the only one, and nothing on a day without any", () => {
+    expect(workoutToOpen([morning])).toBe(morning);
+    expect(workoutToOpen([])).toBeNull();
   });
 });

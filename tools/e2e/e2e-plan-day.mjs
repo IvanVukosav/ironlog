@@ -1,6 +1,7 @@
 // End-to-end run of "Složi trening" against the test backend: the API's rules for plans, a plan
-// made from Početna for tomorrow, sets planned without a weight, the plan moved to today, a day
-// already taken, and a set without a weight ticked off.
+// made from Početna for tomorrow, sets planned without a weight, the plan moved to today, a set
+// without a weight ticked off, and a day with two workouts or more: a plan moved onto a day that
+// has one, the tabs above them, and one more started from ⋯ or +.
 // Usage: node e2e-plan-day.mjs [--phone]
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,7 +27,8 @@ async function call(path, method = "GET", json) {
   const body = await response.json();
   return response.ok ? body : { status: response.status, error: body.error };
 }
-const workoutOf = async (date) => (await call(`/api/workouts?date=${date}`))[0] ?? null;
+const workoutsOf = (date) => call(`/api/workouts?date=${date}`);
+const workoutOf = async (date) => (await workoutsOf(date))[0] ?? null;
 const clearAll = async () => {
   for (const workout of await call("/api/workouts?limit=1000")) {
     await call(`/api/workouts/${workout.id}`, "DELETE");
@@ -41,6 +43,8 @@ const sheetRows = `[...(${sheet})?.querySelectorAll('li button') ?? []]`;
 const pageText = "document.body.innerText";
 const card = (name) => `__e2e.card(${q(name)})`;
 const cardField = (name, field) => `${card(name)}?.querySelector('[data-field=${field}] input')`;
+const tabs = `[...document.querySelectorAll('[role=group][aria-label="Treninzi ovog dana"] button')]`;
+const tabTexts = `${tabs}.map((tab) => (tab.getAttribute('aria-label') ?? tab.innerText).trim() + (tab.getAttribute('aria-pressed') === 'true' ? ' *' : ''))`;
 const ticks = (name) => `[...(${card(name)}?.querySelectorAll('button[aria-pressed]') ?? [])]`;
 const setTexts = (name) =>
   `[...(${card(name)}?.querySelectorAll('ol li') ?? [])].map((row) => row.innerText.replace(/\\s+/g, ' ').trim())`;
@@ -110,13 +114,15 @@ try {
     expect(cleared.status === 400, `a done set's weight was cleared: ${JSON.stringify(cleared)}`);
   });
 
-  await step("API: a started workout doesn't move, nor one onto a day that has a workout", async () => {
+  await step("API: a started workout doesn't move; a plan moves beside a day's workout, after it", async () => {
     const started = await workoutOf(inDays(3));
     const refused = await call(`/api/workouts/${started.id}/move`, "POST", { date: inDays(5) });
     expect(refused.status === 409 && refused.error === "A workout that has started can't be moved", JSON.stringify(refused));
     const plan = await call("/api/workouts", "POST", { date: inDays(4), isPlan: true });
-    const taken = await call(`/api/workouts/${plan.id}/move`, "POST", { date: inDays(3) });
-    expect(taken.status === 409 && taken.error === "That day already has a workout", JSON.stringify(taken));
+    const beside = await call(`/api/workouts/${plan.id}/move`, "POST", { date: inDays(3) });
+    expect(beside.date.startsWith(inDays(3)), JSON.stringify(beside));
+    const ids = (await workoutsOf(inDays(3))).map((workout) => workout.id);
+    expect(ids.join() === [started.id, plan.id].join(), `the day's workouts: ${ids}`);
     const moved = await call(`/api/workouts/${plan.id}/move`, "POST", { date: inDays(6) });
     expect(moved.date.startsWith(inDays(6)) && moved.isPlan === true, JSON.stringify(moved));
     const bad = await call(`/api/workouts/${plan.id}/move`, "POST", { date: "sutra" });
@@ -223,21 +229,57 @@ try {
     await click(`document.querySelector('button[aria-label="Opcije treninga"]')`, "the ⋯ menu");
     await waitFor(button("Obriši trening"), "the menu");
     expect(!(await browser.evaluate(`!!${button("Prebaci na drugi dan")}`)), "Prebaci is still there");
-    await browser.press("Escape", "Escape", 27);
+    await click(`document.querySelector('button[aria-label="Opcije treninga"]')`, "the ⋯ menu, to close it");
+    await waitFor(`!${button("Obriši trening")}`, "the menu to close");
   });
 
-  await step("a plan can't move onto a day that already has a workout; it stays where it was", async () => {
-    await call("/api/workouts", "POST", { date: inDays(2), isPlan: true });
-    await call("/api/workouts", "POST", { date: inDays(3) });
+  await step("⋯ Još jedan trening opens an empty page under tabs; Započni trening makes the second", async () => {
+    await closeToasts();
+    await openMenuItem("Još jedan trening");
+    await waitFor(`${pageText}.includes('Još jedan trening za ovaj dan.')`, "the empty page for one more");
+    expect(!(await browser.evaluate(card("Bench press"))), "the first workout is still on screen");
+    let shown = await browser.evaluate(tabTexts);
+    expect(shown.join() === "Trening 1,Još jedan trening *", `tabs: ${shown}`);
+    await shot("07-jos-jedan");
+    await click(button("Započni trening"));
+    await waitFor(`${tabs}.length === 3`, "a tab for the second workout");
+    shown = await browser.evaluate(tabTexts);
+    expect(shown.join() === "Trening 1,Trening 2 *,Još jedan trening", `tabs: ${shown}`);
+    expect((await workoutsOf(today)).length === 2, "today hasn't two workouts");
+    await click(`${tabs}[0]`, "Trening 1");
+    await waitFor(card("Bench press"), "the first workout again");
+    await shot("08-dva-treninga");
+  });
+
+  await step("a plan moved onto a day that has a workout is its second there, and opens", async () => {
+    await call("/api/workouts", "POST", { date: inDays(3), name: "Jutro" });
+    const plan = await call("/api/workouts", "POST", { date: inDays(2), isPlan: true, name: "Večer" });
+    const exercise = await call(`/api/workouts/${plan.id}/exercises`, "POST", { name: "Zgibovi" });
+    await call(`/api/workouts/exercises/${exercise.id}/sets`, "POST", { weight: "", reps: "8", isDone: false });
     await openLog(inDays(2));
     await closeToasts();
     await openMenuItem("Prebaci na drugi dan");
     await waitFor(`${sheetRows}.length === 6`, "the days");
     // Today, tomorrow, then in 3 days: the third row.
     await click(`${sheetRows}[2]`, "in 3 days");
-    await waitFor(`${pageText}.includes('Taj dan već ima trening')`, "the refusal");
-    expect((await workoutOf(inDays(2))) !== null, "the plan left its day");
-    await shot("07-dan-zauzet");
+    await waitFor(`location.search.includes(${q(inDays(3))}) && !!${card("Zgibovi")}`, "the plan on its new day", 15000);
+    const shown = await browser.evaluate(tabTexts);
+    expect(shown.join() === "Jutro,Večer *,Još jedan trening", `tabs: ${shown}`);
+    expect((await workoutOf(inDays(2))) === null, "the plan stayed on its old day");
+    await shot("09-premjesten-uz-trening");
+  });
+
+  await step("+ on a day to come offers only Složi trening, and the plan made is a third tab", async () => {
+    await click(`${tabs}.at(-1)`, "+");
+    await waitFor(button("Složi trening"), "Složi trening");
+    expect(!(await browser.evaluate(`!!${button("Započni trening")}`)), "a day to come offers Započni trening");
+    await click(button("Složi trening"));
+    await waitFor(`${tabs}.length === 4`, "a third tab");
+    const shown = await browser.evaluate(tabTexts);
+    expect(shown.join() === "Jutro,Večer,Trening 3 *,Još jedan trening", `tabs: ${shown}`);
+    expect(await browser.evaluate(`${pageText}.includes('Ovo je plan.')`), "the third is no plan");
+    const third = (await workoutsOf(inDays(3)))[2];
+    expect(third?.isPlan === true, `the third: ${JSON.stringify(third)}`);
   });
 
   await step("an empty day to come offers only Složi trening, a day gone by only Započni trening", async () => {
@@ -252,13 +294,7 @@ try {
   });
 
   await step("the page made no errors of its own", async () => {
-    // The refused move is expected: the browser notes its 409, and the app logs the error it shows.
-    const ours = browser.problems.filter(
-      (problem) =>
-        !problem.includes("chrome-extension://") &&
-        !problem.includes("409") &&
-        !problem.includes("That day already has a workout"),
-    );
+    const ours = browser.problems.filter((problem) => !problem.includes("chrome-extension://"));
     expect(ours.length === 0, ours.join(" || "));
   });
 } finally {

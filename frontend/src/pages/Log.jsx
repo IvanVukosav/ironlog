@@ -8,6 +8,7 @@ import ProgramLoader from "../components/ProgramLoader";
 import RepeatWorkoutSheet from "../components/RepeatWorkoutSheet";
 import WorkoutStatus from "../components/WorkoutStatus";
 import WorkoutSummary from "../components/WorkoutSummary";
+import WorkoutTabs from "../components/WorkoutTabs";
 import { fetchJson } from "../api";
 import { useRestTimer } from "../context/useRestTimer";
 import { useToast } from "../context/useToast";
@@ -17,7 +18,7 @@ import { useDragReorder } from "../hooks/useDragReorder";
 import { usePendingChanges } from "../hooks/useOutbox";
 import { useReportError } from "../hooks/useReportError";
 import { useTrainedWorkouts } from "../hooks/useTrainedWorkouts";
-import { useWorkout } from "../hooks/useWorkout";
+import { NEW_WORKOUT, useWorkout } from "../hooks/useWorkout";
 import {
   canMove,
   countSets,
@@ -28,6 +29,7 @@ import {
   resumedClock,
   shouldAutoClose,
   STOPPED_CLOCK,
+  workoutToOpen,
 } from "../utils/activeWorkout";
 import { DEFAULT_E1RM_FORMULA } from "../utils/oneRepMax";
 import { formatWeekdayDate, todayKey } from "../utils/dates";
@@ -48,7 +50,7 @@ function Log() {
   // Changes made without a connection, still on their way to the server.
   const pendingChanges = usePendingChanges();
   const [date, setDate] = useDateParam();
-  const { workout, isLoading, ...actions } = useWorkout(date);
+  const { workouts, workout, isLoading, isPickingNew, pickWorkout, ...actions } = useWorkout(date);
   const [exerciseName, setExerciseName] = useState("");
   const [exerciseTemplates, setExerciseTemplates] = useState([]);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
@@ -175,7 +177,7 @@ function Log() {
     if (window.confirm(t("log.confirmDeleteWorkout"))) actions.deleteWorkout();
   };
 
-  // The plan goes to the day picked, and Trening follows it there.
+  // The plan goes to the day picked, beside any workout already there, and Trening follows it.
   const moveWorkout = async (day) => {
     setIsMoving(true);
     const moved = await actions.moveWorkout(day);
@@ -288,12 +290,13 @@ function Log() {
     if (!workout.name && past.name) actions.updateWorkout({ name: past.name });
   };
 
-  // The workout on screen (a past day's) done again today, as a plan: added to today's workout,
-  // or made into it with this one's name. Then today opens.
+  // The workout on screen (a past day's) done again today, as a plan: added to today's workout
+  // not finished yet, or made into one more with this one's name. Then today opens on it.
   const repeatToday = async () => {
     const exercises = repeatedExercises(workout, false);
     try {
-      const [existing] = await fetchJson(`/api/workouts?date=${today}`);
+      const open = workoutToOpen(await fetchJson(`/api/workouts?date=${today}`));
+      const existing = open && !open.finishedAt ? open : null;
       const target =
         existing ??
         (await fetchJson("/api/workouts", {
@@ -310,6 +313,7 @@ function Log() {
           json: { name: workout.name },
         });
       }
+      pickWorkout(target.id, today);
       setDate(today);
     } catch (err) {
       reportError(err);
@@ -420,6 +424,16 @@ function Log() {
                     {t("log.saveAsTemplate")}
                   </button>
                 )}
+                {/* With two or more, the + beside them does it. */}
+                {workouts.length === 1 && (
+                  <button
+                    type="button"
+                    className={styles.menuItem}
+                    onClick={fromWorkoutMenu(() => pickWorkout(NEW_WORKOUT))}
+                  >
+                    {t("log.oneMoreWorkout")}
+                  </button>
+                )}
                 {/* Moving needs the server, so not while changes wait to be sent. */}
                 {canMove(workout) && pendingChanges === 0 && (
                   <button
@@ -457,6 +471,15 @@ function Log() {
           <Icon name="cloudOff" size={16} />
           <span>{t("offline.waiting", { count: pendingChanges })}</span>
         </p>
+      )}
+
+      {(workouts.length > 1 || isPickingNew) && (
+        <WorkoutTabs
+          workouts={workouts}
+          currentId={workout?.id ?? null}
+          onPick={pickWorkout}
+          onPickNew={() => pickWorkout(NEW_WORKOUT)}
+        />
       )}
 
       {workout && showWorkoutNotes && (
@@ -503,7 +526,9 @@ function Log() {
       {/* A day to come can only get a plan; today can get either; a day gone by a workout. */}
       {!workout && !isLoading && (
         <div className={styles.emptyState}>
-          <p className={styles.emptyText}>{t("log.noWorkout")}</p>
+          <p className={styles.emptyText}>
+            {isPickingNew ? t("log.oneMoreWorkoutHint") : t("log.noWorkout")}
+          </p>
           <div className={styles.emptyActions}>
             {date <= today && (
               <button

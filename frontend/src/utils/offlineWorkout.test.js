@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  keepWorkout,
-  keptWorkout,
+  keepWorkouts,
+  keptWorkouts,
   localExercise,
   localExerciseChange,
   localFinish,
@@ -227,14 +227,21 @@ describe("the day kept on the phone", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("keeps the last seven days opened, a day without a workout too", () => {
-    expect(keptWorkout("2026-11-20")).toBeUndefined();
-    keepWorkout("2026-11-20", workout);
-    keepWorkout("2026-11-19", null);
-    expect(keptWorkout("2026-11-20")).toEqual(workout);
-    expect(keptWorkout("2026-11-19")).toBeNull();
-    for (let day = 10; day <= 16; day += 1) keepWorkout(`2026-11-${day}`, null);
-    expect(keptWorkout("2026-11-20")).toBeUndefined();
-    expect(keptWorkout("2026-11-16")).toBeNull();
+    expect(keptWorkouts("2026-11-20")).toBeUndefined();
+    keepWorkouts("2026-11-20", [workout]);
+    keepWorkouts("2026-11-19", []);
+    expect(keptWorkouts("2026-11-20")).toEqual([workout]);
+    expect(keptWorkouts("2026-11-19")).toEqual([]);
+    for (let day = 10; day <= 16; day += 1) keepWorkouts(`2026-11-${day}`, []);
+    expect(keptWorkouts("2026-11-20")).toBeUndefined();
+    expect(keptWorkouts("2026-11-16")).toEqual([]);
+  });
+
+  it("reads a day kept while it held one workout, or none, as a list", () => {
+    const oneWorkoutDays = { "2026-11-20": workout, "2026-11-19": null };
+    localStorage.setItem("ironlog-workout-days", JSON.stringify(oneWorkoutDays));
+    expect(keptWorkouts("2026-11-20")).toEqual([workout]);
+    expect(keptWorkouts("2026-11-19")).toEqual([]);
   });
 });
 

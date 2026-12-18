@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { fetchJson } from "../api";
 import { enqueue, hasPending, isConnectionError, newTempId, subscribe } from "../utils/outbox";
 import {
-  keepWorkout,
-  keptWorkout,
+  keepWorkouts,
+  keptWorkouts,
   localExercise,
   localExerciseChange,
   localFinish,
@@ -15,6 +15,7 @@ import {
   localWorkoutChange,
   withCompletedAt,
 } from "../utils/offlineWorkout";
+import { workoutToOpen } from "../utils/activeWorkout";
 import { newChangeKey, sendChange } from "./useOutbox";
 import { useReportError } from "./useReportError";
 import {
@@ -30,8 +31,9 @@ import {
   withoutSet,
 } from "../utils/workoutState";
 
-// A change that applies to the workout on screen, and leaves "no workout" as it is.
-const onWorkout = (change) => (current, answer) => (current ? change(current, answer) : current);
+// Picked in place of a workout: the day's empty page, from which one more workout starts.
+export const NEW_WORKOUT = "new";
+
 const exerciseIn = (workout, exerciseId) =>
   workout.exercises.find((exercise) => exercise.id === exerciseId);
 const setIn = (workout, setId) =>
@@ -39,11 +41,28 @@ const setIn = (workout, setId) =>
 const now = () => new Date().toISOString();
 
 /**
- * The workout of one day (`date` is a "2026-11-04" key) and every change to it.
+ * A change to one of the day's workouts as a change to the day: `offline` and `change` get that
+ * workout, and a workout `change` answers with null (deleted, moved away) leaves the day. The
+ * workout is found by its id, so an answer that comes back after another workout was opened
+ * still lands on its own.
+ */
+const forWorkout = (workoutId, spec) => ({
+  ...spec,
+  offline: spec.offline && ((day) => spec.offline(day.find((workout) => workout.id === workoutId))),
+  change: (day, answer) =>
+    day
+      .map((workout) => (workout.id === workoutId ? spec.change(workout, answer) : workout))
+      .filter(Boolean),
+});
+
+/**
+ * The workouts of one day (`date` is a "2026-11-04" key), oldest first, the one of them on
+ * screen, and every change to it.
  *
- * `workout` is null while the day has none, and `isLoading` is true until the day's answer is
- * in. Switching the date starts loading again, so one day's workout is never shown, or changed,
- * under another day's date.
+ * `workout` is the one picked with `pickWorkout`, or else the one `workoutToOpen` names; null
+ * while the day has none, or when NEW_WORKOUT is picked. `isLoading` is true until the day's
+ * answer is in. Switching the date starts loading again, so one day's workout is never shown, or
+ * changed, under another day's date.
  *
  * Each action saves the change and then shows it. It resolves to what the server answered, or
  * to null once a failure has been reported, so a caller only has to look at what it got back.
@@ -56,16 +75,23 @@ const now = () => new Date().toISOString();
  */
 export function useWorkout(date) {
   const reportError = useReportError();
-  const [loaded, setLoaded] = useState({ date: null, workout: null });
+  const [loaded, setLoaded] = useState({ date: null, workouts: [] });
   const isLoading = loaded.date !== date;
-  const workout = isLoading ? null : loaded.workout;
+  const workouts = isLoading ? [] : loaded.workouts;
+  // The workout picked on a day; leaving the day leaves the pick behind.
+  const [picked, setPicked] = useState({ date: null, id: null });
+  const pickedId = picked.date === date ? picked.id : null;
+  const workout =
+    pickedId === NEW_WORKOUT
+      ? null
+      : (workouts.find((candidate) => candidate.id === pickedId) ?? workoutToOpen(workouts));
   // The day as it is right now, also between a change and the next render: a change made without
   // a connection works its answer out from it.
   const latest = useRef(loaded);
 
   useEffect(() => {
     latest.current = loaded;
-    if (loaded.date !== null) keepWorkout(loaded.date, loaded.workout);
+    if (loaded.date !== null) keepWorkouts(loaded.date, loaded.workouts);
   }, [loaded]);
 
   useEffect(() => {
@@ -73,17 +99,16 @@ export function useWorkout(date) {
     let isStale = false;
     const load = () =>
       fetchJson(`/api/workouts?date=${date}`).then(
-        (workouts) => {
+        (saved) => {
           if (isStale) return;
           // Changes still waiting aren't on the server yet; the copy kept here has them.
-          const kept = hasPending(date) ? keptWorkout(date) : undefined;
-          const saved = workouts[0] ? withLists(workouts[0]) : null;
-          setLoaded({ date, workout: kept !== undefined ? kept : saved });
+          const kept = hasPending(date) ? keptWorkouts(date) : undefined;
+          setLoaded({ date, workouts: kept ?? saved.map(withLists) });
         },
         (err) => {
           if (isStale) return;
-          const kept = isConnectionError(err) ? keptWorkout(date) : undefined;
-          if (kept !== undefined) setLoaded({ date, workout: kept });
+          const kept = isConnectionError(err) ? keptWorkouts(date) : undefined;
+          if (kept !== undefined) setLoaded({ date, workouts: kept });
           else reportError(err);
         },
       );
@@ -101,7 +126,7 @@ export function useWorkout(date) {
   // A change that comes back after the date was switched finds another day loaded and is dropped.
   const show = (change) =>
     setLoaded((current) =>
-      current.date === date ? { date, workout: change(current.workout) } : current,
+      current.date === date ? { date, workouts: change(current.workouts) } : current,
     );
 
   const fail = (err) => {
@@ -111,7 +136,7 @@ export function useWorkout(date) {
 
   // The change waits in the outbox; its answer, worked out here, shows at once.
   const queue = (spec, key) => {
-    const base = latest.current.date === date ? latest.current.workout : null;
+    const base = latest.current.date === date ? latest.current.workouts : [];
     let worked;
     try {
       worked = spec.offline(base);
@@ -119,7 +144,7 @@ export function useWorkout(date) {
       return Promise.resolve(fail(err));
     }
     const { answer, creates } = worked;
-    latest.current = { date, workout: spec.change(base, answer) };
+    latest.current = { date, workouts: spec.change(base, answer) };
     show((current) => spec.change(current, answer));
     enqueue({
       date,
@@ -133,8 +158,8 @@ export function useWorkout(date) {
   };
 
   /**
-   * Sends a change, { method, path, json, change, offline, later }, and shows `change(workout,
-   * answer)` once it is saved. `offline(workout)` works out { answer, creates } for a change that
+   * Sends a change, { method, path, json, change, offline, later }, and shows `change(workouts,
+   * answer)` once it is saved. `offline(workouts)` works out { answer, creates } for a change that
    * may wait in the outbox, and `later(json)` is the body it is sent with then (with the moment it
    * happened, which the server would otherwise take as the moment it hears of it).
    */
@@ -150,21 +175,31 @@ export function useWorkout(date) {
     );
   };
 
+  // A change to the workout on screen.
+  const runOnWorkout = (spec) => run(forWorkout(workout.id, spec));
+
   // Dragging shows the new order at once; saving only makes it last.
   const runOrder = (spec, change) => {
-    show(onWorkout(change));
-    return run({ ...spec, change: (current) => current, offline: () => ({ answer: {} }) });
+    show(forWorkout(workout.id, { change }).change);
+    return runOnWorkout({ ...spec, change: (current) => current, offline: () => ({ answer: {} }) });
   };
 
   const deleted = () => ({ answer: { success: true } });
 
+  // The workout `id` is opened on `day` (by default the one shown) once that day is.
+  const pickWorkout = (id, day = date) => setPicked({ date: day, id });
+
   return {
+    workouts,
     workout,
     isLoading,
+    isPickingNew: pickedId === NEW_WORKOUT,
+    pickWorkout,
 
-    // `isPlan` makes it a plan ("Složi trening"), whose sets wait to be ticked off.
-    createWorkout: (isPlan = false) =>
-      run({
+    // One more workout on the day, opened at once. `isPlan` makes it a plan ("Složi trening"),
+    // whose sets wait to be ticked off.
+    createWorkout: async (isPlan = false) => {
+      const created = await run({
         method: "POST",
         path: "/api/workouts",
         json: { date, isPlan },
@@ -172,30 +207,36 @@ export function useWorkout(date) {
           const id = newTempId();
           return { answer: localWorkout(date, id, isPlan), creates: { kind: "row", id } };
         },
-        change: (current, created) => withLists(created),
-      }),
-    // The workout, not started yet, moved to the day `to`: it leaves this one. Needs the server,
-    // which knows whether that day already has a workout.
-    moveWorkout: (to) =>
-      run({
+        change: (current, answer) => [...current, withLists(answer)],
+      });
+      if (created) pickWorkout(created.id);
+      return created;
+    },
+    // The workout, not started yet, moved to the day `to`, where it is opened: it leaves this
+    // one. Needs the server.
+    moveWorkout: async (to) => {
+      const moved = await runOnWorkout({
         method: "POST",
         path: `/api/workouts/${workout.id}/move`,
         json: { date: to },
         change: () => null,
-      }),
+      });
+      if (moved) pickWorkout(moved.id, to);
+      return moved;
+    },
     // `fields` is { name }, { notes }, or the clock's: startedAt, pausedAt, pausedMs, finishedAt.
     updateWorkout: (fields) =>
-      run({
+      runOnWorkout({
         method: "PATCH",
         path: `/api/workouts/${workout.id}`,
         json: fields,
         offline: (current) => ({ answer: localWorkoutChange(current, fields) }),
-        change: onWorkout(withWorkoutChanged),
+        change: withWorkoutChanged,
       }),
     // Ends the workout now, or at `finishedAt` (an ISO time); the sets never done are deleted.
     finishWorkout: (finishedAt) => {
       const at = finishedAt ?? now();
-      return run({
+      return runOnWorkout({
         method: "POST",
         path: `/api/workouts/${workout.id}/finish`,
         json: finishedAt ? { finishedAt } : {},
@@ -205,7 +246,7 @@ export function useWorkout(date) {
       });
     },
     deleteWorkout: () =>
-      run({
+      runOnWorkout({
         method: "DELETE",
         path: `/api/workouts/${workout.id}`,
         offline: deleted,
@@ -213,7 +254,7 @@ export function useWorkout(date) {
       }),
 
     addExercise: (name) =>
-      run({
+      runOnWorkout({
         method: "POST",
         path: `/api/workouts/${workout.id}/exercises`,
         json: { name },
@@ -221,20 +262,20 @@ export function useWorkout(date) {
           const id = newTempId();
           return { answer: localExercise(current, name, id), creates: { kind: "row", id } };
         },
-        change: onWorkout((current, exercise) => withExercisesAdded(current, [exercise])),
+        change: (current, exercise) => withExercisesAdded(current, [exercise]),
       }),
     // `planned` makes the template's sets a plan to tick off instead of done sets.
     applyTemplate: (templateId, planned) =>
-      run({
+      runOnWorkout({
         method: "POST",
         path: `/api/workout-templates/${templateId}/apply`,
         json: { workoutId: workout.id, planned },
-        change: onWorkout(withExercisesAdded),
+        change: withExercisesAdded,
       }),
     // `program` is { id, week, day }, or null for sets from elsewhere (a past workout done again);
     // the answer is the whole workout with the sets in it.
     loadProgramDay: (program, exercises) =>
-      run({
+      runOnWorkout({
         method: "POST",
         path: `/api/workouts/${workout.id}/exercises/bulk`,
         json: { program, exercises },
@@ -252,28 +293,28 @@ export function useWorkout(date) {
       ),
     // `fields` is { supersetGroup } or { notes }.
     updateExercise: (exerciseId, fields) =>
-      run({
+      runOnWorkout({
         method: "PATCH",
         path: `/api/workouts/exercises/${exerciseId}`,
         json: fields,
         offline: (current) => ({
           answer: localExerciseChange(exerciseIn(current, exerciseId), fields),
         }),
-        change: onWorkout(withExerciseChanged),
+        change: withExerciseChanged,
       }),
     deleteExercise: (exerciseId) =>
-      run({
+      runOnWorkout({
         method: "DELETE",
         path: `/api/workouts/exercises/${exerciseId}`,
         offline: deleted,
-        change: onWorkout((current) => withoutExercise(current, exerciseId)),
+        change: (current) => withoutExercise(current, exerciseId),
       }),
 
     // `values` is { weight, reps, rpe, isWarmup }, as typed or as numbers, and `isDone: false`
     // for a set that is only planned.
     addSet: (exerciseId, values) => {
       const at = now();
-      return run({
+      return runOnWorkout({
         method: "POST",
         path: `/api/workouts/exercises/${exerciseId}/sets`,
         json: values,
@@ -283,14 +324,14 @@ export function useWorkout(date) {
           const set = localSet(exerciseIn(current, exerciseId), values, id, at);
           return { answer: set, creates: { kind: "row", id } };
         },
-        change: onWorkout(withSetAdded),
+        change: withSetAdded,
       });
     },
     // Several sets at the start ("start") or the end ("end") of the exercise.
     addSets: (exerciseId, sets, position) => {
       const at = now();
       const place = position ?? "end";
-      return run({
+      return runOnWorkout({
         method: "POST",
         path: `/api/workouts/exercises/${exerciseId}/sets/bulk`,
         json: { sets, position },
@@ -300,27 +341,27 @@ export function useWorkout(date) {
           const all = localSets(exerciseIn(current, exerciseId), sets, place, ids, at);
           return { answer: all, creates: { kind: "sets", ids, position: place } };
         },
-        change: onWorkout((current, savedSets) => withSetsInOrder(current, exerciseId, savedSets)),
+        change: (current, savedSets) => withSetsInOrder(current, exerciseId, savedSets),
       });
     },
     // `values` holds only what changes: { isDone: true } ticks a set off.
     updateSet: (setId, values) => {
       const at = now();
-      return run({
+      return runOnWorkout({
         method: "PATCH",
         path: `/api/workouts/sets/${setId}`,
         json: values,
         later: (json) => (json.isDone === true ? { ...json, completedAt: at } : json),
         offline: (current) => ({ answer: localSetChange(setIn(current, setId), values, at) }),
-        change: onWorkout(withSetChanged),
+        change: withSetChanged,
       });
     },
     deleteSet: (setId) =>
-      run({
+      runOnWorkout({
         method: "DELETE",
         path: `/api/workouts/sets/${setId}`,
         offline: deleted,
-        change: onWorkout((current) => withoutSet(current, setId)),
+        change: (current) => withoutSet(current, setId),
       }),
     reorderSets: (exerciseId, sets) =>
       runOrder(

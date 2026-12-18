@@ -226,9 +226,14 @@
     "durationHours": "{{hours}} h {{minutes}} min",
     "durationMinutes": "{{minutes}} min",
     "moveWorkout": "Prebaci na drugi dan",
-    "moveHint": "Trening ide na izabrani dan sa svim vježbama i setovima. Dan koji već ima trening zasad ga ne može primiti.",
+    "moveHint": "Trening ide na izabrani dan sa svim vježbama i setovima. Ako taj dan već ima trening, ovo mu je još jedan.",
     "movedTo": "Trening je prebačen na {{day}}.",
-    "weightToComplete": "Upiši kilažu pa klikni Gotovo i set će biti označen kao odrađen."
+    "weightToComplete": "Upiši kilažu pa klikni Gotovo i set će biti označen kao odrađen.",
+    "dayWorkouts": "Treninzi ovog dana",
+    "workoutNumber": "Trening {{number}}",
+    "workoutFinished": "završen",
+    "oneMoreWorkout": "Još jedan trening",
+    "oneMoreWorkoutHint": "Još jedan trening za ovaj dan."
   },
   "rest": {
     "title": "Odmor",
@@ -399,7 +404,6 @@
     "status": "Zahtjev nije uspio ({{status}}).",
     "other": "Nešto nije uspjelo: {{message}}",
     "doneSetWeight": "Upiši kilažu prije nego što set označiš kao odrađen.",
-    "dayTaken": "Taj dan već ima trening. Zasad se trening ne može prebaciti na dan koji već ima trening.",
     "workoutStarted": "Trening koji je već počeo ne može se prebaciti na drugi dan."
   },
   "muscleGroups": {

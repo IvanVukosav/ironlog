@@ -220,11 +220,11 @@ function readDays() {
   }
 }
 
-/** Keeps `workout` (or null: no workout that day) as the day's copy. */
-export function keepWorkout(date, workout) {
+/** Keeps `workouts` (the day's, oldest first; empty for a day without any) as the day's copy. */
+export function keepWorkouts(date, workouts) {
   const days = { ...readDays() };
   delete days[date];
-  days[date] = workout;
+  days[date] = workouts;
   const recent = Object.entries(days).slice(-DAYS_KEPT);
   try {
     localStorage.setItem(DAYS_KEY, JSON.stringify(Object.fromEntries(recent)));
@@ -233,8 +233,14 @@ export function keepWorkout(date, workout) {
   }
 }
 
-/** The kept copy of the day's workout (null for a day without one), or undefined if none. */
-export function keptWorkout(date) {
+/**
+ * The kept copy of the day's workouts (empty for a day without any), or undefined if none. A copy
+ * kept while a day held one workout is that workout, or null.
+ */
+export function keptWorkouts(date) {
   const days = readDays();
-  return date in days ? days[date] : undefined;
+  if (!(date in days)) return undefined;
+  const kept = days[date];
+  if (Array.isArray(kept)) return kept;
+  return kept ? [kept] : [];
 }

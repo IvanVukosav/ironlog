@@ -8,7 +8,7 @@ import { useDayLabel } from "../hooks/useDayLabel";
 import { useNextProgramDay } from "../hooks/useNextProgramDay";
 import { useTrainedWorkouts } from "../hooks/useTrainedWorkouts";
 import { useSettings } from "../context/useSettings";
-import { isPlanning } from "../utils/activeWorkout";
+import { isPlanning, workoutToOpen } from "../utils/activeWorkout";
 import { AXIS_TICK, CHART_COLORS, TOOLTIP_STYLE } from "../utils/chartTheme";
 import { DEFAULT_E1RM_FORMULA, findBestSetByE1rm } from "../utils/oneRepMax";
 import { addWeightTrend, weeklyTrendChange } from "../utils/weightTrend";
@@ -143,8 +143,9 @@ function Dashboard() {
   const [showPlanDay, setShowPlanDay] = useState(false);
 
   useEffect(() => {
+    // Of two workouts today, the one Trening opens.
     fetchJson(`/api/workouts?date=${today}`)
-      .then((data) => setWorkout(data[0] ?? null))
+      .then((data) => setWorkout(workoutToOpen(data)))
       .catch(reportError);
 
     fetchJson(`/api/nutrition?date=${today}`)
