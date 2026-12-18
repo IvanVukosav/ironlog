@@ -615,10 +615,12 @@
     box-shadow: var(--input-focus-ring);
   }
 
+  /* A longer name ("Kilaža (kg)" on a narrow phone) takes a second line rather than being cut. */
   .fieldLabel {
     flex: 1;
     min-width: 0;
     font-size: 0.875rem;
+    white-space: normal;
   }
 
   .field .weightControl,
@@ -657,6 +659,16 @@
     box-shadow: none;
     font-size: 1.35rem;
     text-align: center;
+  }
+}
+
+/* On a narrow phone (360 px) "Ponavljanja", one word, can't take a second line: a narrower number
+   gives it room, and still holds a weight such as 142,5. */
+@media (max-width: 380px) {
+  .field .weightInput,
+  .field .fieldInput,
+  .field .fieldInput:focus {
+    width: 4.5rem;
   }
 }
 
