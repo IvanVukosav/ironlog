@@ -44,8 +44,10 @@ export function formulaMaxReps(formula) {
   return (E1RM_FORMULAS[formula] ?? E1RM_FORMULAS[DEFAULT_E1RM_FORMULA]).maxReps ?? Infinity;
 }
 
-// Null below one rep to failure, and past what the formula takes at all (formulaMaxReps).
+// Null for a set without a weight (0 kg, or none yet in a plan): nothing was lifted to estimate
+// from. Null too below one rep to failure, and past what the formula takes at all (formulaMaxReps).
 export function calculateEstimatedOneRepMax(weight, reps, rpe, formula) {
+  if (!(weight > 0)) return null;
   const toFailure = repsToFailure(reps, rpe);
   if (toFailure < 1 || toFailure > formulaMaxReps(formula)) return null;
   return calculateOneRepMax(weight, toFailure, formula);

@@ -63,6 +63,11 @@ describe("E1RM_FORMULAS", () => {
 });
 
 describe("calculateEstimatedOneRepMax", () => {
+  it("has none for a set without a weight", () => {
+    expect(calculateEstimatedOneRepMax(0, 10, 5.5, "brzycki")).toBeNull();
+    expect(calculateEstimatedOneRepMax(null, 8, null, "brzycki")).toBeNull();
+  });
+
   it("counts the reps left in reserve from RPE", () => {
     // 5 reps @ RPE 8 = 7 reps to failure.
     expect(calculateEstimatedOneRepMax(100, 5, 8, "brzycki")).toBeCloseTo((100 * 36) / 30);
@@ -141,6 +146,11 @@ describe("findBestSetByE1rm", () => {
     );
     expect(best.weight).toBe(100);
     expect(best.e1rm).toBeCloseTo(120);
+  });
+
+  it("never makes a set of 0 kg the best", () => {
+    const sets = [{ weight: 0, reps: 10, rpe: 5.5 }];
+    expect(findBestSetByE1rm(sets, "brzycki")).toBeNull();
   });
 
   it("returns null when no set qualifies", () => {
