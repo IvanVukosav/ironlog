@@ -1,5 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 import ExerciseCard from "../components/ExerciseCard";
 import DatePicker from "../components/DatePicker";
 import DayPickerSheet from "../components/DayPickerSheet";
@@ -24,6 +25,7 @@ import {
   countSets,
   DEFAULT_REST_SECONDS,
   findNextSet,
+  isEmptyWorkout,
   isPlanning,
   lastActivity,
   resumedClock,
@@ -34,6 +36,7 @@ import {
 import { DEFAULT_E1RM_FORMULA } from "../utils/oneRepMax";
 import { formatWeekdayDate, todayKey } from "../utils/dates";
 import { MUSCLE_GROUPS, muscleGroupLabel } from "../utils/muscleGroups";
+import { cameFromMenu } from "../utils/navigation";
 import { formatWeight } from "../utils/numbers";
 import { repeatedExercises } from "../utils/repeatWorkout";
 import { withSetChanged } from "../utils/workoutState";
@@ -134,6 +137,20 @@ function Log() {
       autoClose(workout);
     }
   }, [workout]);
+
+  // Trening picked in the menu starts the day afresh: a workout nothing was put into goes, and
+  // the day opens as it would (on the start page, when nothing is left). Once per pick.
+  const location = useLocation();
+  const menuPickDone = useRef(null);
+  const clearEmptyWorkouts = useEffectEvent(() => {
+    pickWorkout(null);
+    workouts.filter(isEmptyWorkout).forEach((empty) => actions.deleteWorkout(empty.id));
+  });
+  useEffect(() => {
+    if (isLoading || !cameFromMenu(location) || menuPickDone.current === location.key) return;
+    menuPickDone.current = location.key;
+    clearEmptyWorkouts();
+  }, [isLoading, location]);
 
   const startClock = () => actions.updateWorkout({ startedAt: new Date().toISOString() });
   const pauseClock = () => actions.updateWorkout({ pausedAt: new Date().toISOString() });

@@ -45,6 +45,17 @@ export function isPlanning(workout, dateKey, today) {
   return canMove(workout) && (workout.isPlan === true || dateKey > today);
 }
 
+// A workout nothing was put into: no exercise, name or note, and its clock never started.
+export function isEmptyWorkout(workout) {
+  return (
+    workout.exercises.length === 0 &&
+    !workout.name &&
+    !workout.notes &&
+    !workout.startedAt &&
+    !workout.finishedAt
+  );
+}
+
 // Of a day's workouts (oldest first), the one shown when none was picked: the one under way, else
 // the newest not finished, else the newest. Null for a day without any.
 export function workoutToOpen(workouts) {

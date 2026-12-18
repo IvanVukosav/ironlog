@@ -6,6 +6,7 @@ import {
   elapsedMs,
   findNextSet,
   formatClock,
+  isEmptyWorkout,
   isPlanning,
   lastActivity,
   resumedClock,
@@ -265,5 +266,22 @@ describe("workoutToOpen", () => {
   it("opens the only one, and nothing on a day without any", () => {
     expect(workoutToOpen([morning])).toBe(morning);
     expect(workoutToOpen([])).toBeNull();
+  });
+});
+
+describe("isEmptyWorkout", () => {
+  const empty = { exercises: [], name: null, notes: null, startedAt: null, finishedAt: null };
+
+  it("knows a workout nothing was put into", () => {
+    expect(isEmptyWorkout(empty)).toBe(true);
+    expect(isEmptyWorkout({ ...empty, name: "", notes: "" })).toBe(true);
+  });
+
+  it("keeps any exercise, name, note or start as something put in", () => {
+    expect(isEmptyWorkout({ ...empty, exercises: [{ id: 1, sets: [] }] })).toBe(false);
+    expect(isEmptyWorkout({ ...empty, name: "Večer" })).toBe(false);
+    expect(isEmptyWorkout({ ...empty, notes: "lagano" })).toBe(false);
+    expect(isEmptyWorkout({ ...empty, startedAt: "2026-12-18T08:00:00.000Z" })).toBe(false);
+    expect(isEmptyWorkout({ ...empty, finishedAt: "2026-12-18T09:00:00.000Z" })).toBe(false);
   });
 });

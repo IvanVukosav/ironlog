@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import NavIcon from "./NavIcon";
+import { FROM_MENU } from "../utils/navigation";
 import styles from "./NavBar.module.css";
 
 // Every page; the ones marked `tab` get their own place in the phone tab bar, the rest sit
@@ -59,6 +60,7 @@ function NavBar() {
           <NavLink
             key={link.to}
             to={link.to}
+            state={FROM_MENU}
             end={link.to === "/"}
             // Where the brand shows (Moderna), it is the way home and the Home link hides.
             className={withActive(
@@ -76,6 +78,7 @@ function NavBar() {
           <NavLink
             key={link.to}
             to={link.to}
+            state={FROM_MENU}
             end={link.to === "/"}
             className={withActive(styles.tab, styles.tabActive)}
           >
@@ -100,6 +103,7 @@ function NavBar() {
                 <NavLink
                   key={link.to}
                   to={link.to}
+                  state={FROM_MENU}
                   role="menuitem"
                   className={withActive(styles.moreItem, styles.moreItemActive)}
                   onClick={() => setMoreOpen(false)}

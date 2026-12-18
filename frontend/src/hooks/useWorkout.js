@@ -245,13 +245,16 @@ export function useWorkout(date) {
         change: (current, finished) => withLists(finished),
       });
     },
-    deleteWorkout: () =>
-      runOnWorkout({
-        method: "DELETE",
-        path: `/api/workouts/${workout.id}`,
-        offline: deleted,
-        change: () => null,
-      }),
+    // The workout on screen, or the day's workout `id`.
+    deleteWorkout: (id = workout.id) =>
+      run(
+        forWorkout(id, {
+          method: "DELETE",
+          path: `/api/workouts/${id}`,
+          offline: deleted,
+          change: () => null,
+        }),
+      ),
 
     addExercise: (name) =>
       runOnWorkout({

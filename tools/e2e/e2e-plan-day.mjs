@@ -1,7 +1,8 @@
 // End-to-end run of "Složi trening" against the test backend: the API's rules for plans, a plan
 // made from Početna for tomorrow, sets planned without a weight, the plan moved to today, a set
 // without a weight ticked off, and a day with two workouts or more: a plan moved onto a day that
-// has one, the tabs above them, and one more started from ⋯ or +.
+// has one, the tabs above them, one more started from ⋯ or +, and an empty one that Trening in
+// the menu takes away.
 // Usage: node e2e-plan-day.mjs [--phone]
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -280,6 +281,16 @@ try {
     expect(await browser.evaluate(`${pageText}.includes('Ovo je plan.')`), "the third is no plan");
     const third = (await workoutsOf(inDays(3)))[2];
     expect(third?.isPlan === true, `the third: ${JSON.stringify(third)}`);
+  });
+
+  await step("Trening picked in the menu takes away today's workout that nothing was put into", async () => {
+    expect((await workoutsOf(today)).length === 2, "today hasn't its empty second workout");
+    await openLog(today);
+    const menuTrening = `[...document.querySelectorAll('nav a[href="/log"]')].find((link) => link.offsetParent !== null)`;
+    await click(menuTrening, "Trening in the menu");
+    await waitFor(`${tabs}.length === 0 && !!${card("Bench press")}`, "today's one workout, without tabs");
+    const left = await workoutsOf(today);
+    expect(left.length === 1 && left[0].exercises.length === 1, `today: ${JSON.stringify(left.map((workout) => workout.id))}`);
   });
 
   await step("an empty day to come offers only Složi trening, a day gone by only Započni trening", async () => {
