@@ -535,6 +535,7 @@
     "confirmDeleteAllRecords": "Delete ALL records for \"{{name}}\" across every workout? This cannot be undone. (To delete only individual days, use \"Show by date\" instead.)",
     "noSets": "no sets",
     "progress": "Progress",
+    "progressOnePoint": "This exercise has one workout: e1RM {{e1rm}} ({{date}}). The chart appears after the second.",
     "powerliftingTotal": "Powerlifting total",
     "lifts": {
       "squat": "Squat",

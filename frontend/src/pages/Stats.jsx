@@ -352,7 +352,17 @@ function Stats() {
             )}
           </div>
           <div className={styles.card}>
-            {chartData.length > 0 ? (
+            {/* One point makes no line: it is said in words until there is a second. */}
+            {chartData.length === 1 && (
+              <p className={styles.emptyState}>
+                {t("stats.progressOnePoint", {
+                  e1rm: kg(chartData[0].e1rm),
+                  date: chartData[0].label,
+                })}
+              </p>
+            )}
+            {chartData.length === 0 && <p className={styles.emptyState}>{t("dashboard.noData")}</p>}
+            {chartData.length > 1 && (
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={chartData}>
                   <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} />
@@ -373,8 +383,6 @@ function Stats() {
                   />
                 </LineChart>
               </ResponsiveContainer>
-            ) : (
-              <p className={styles.emptyState}>{t("dashboard.noData")}</p>
             )}
           </div>
         </section>

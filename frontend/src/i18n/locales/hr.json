@@ -543,6 +543,7 @@
     "confirmDeleteAllRecords": "Obrisati SVE zapise vježbe \"{{name}}\" iz svih treninga? Ovo se ne može poništiti. (Za brisanje samo pojedinih dana, koristi \"Prikaži po datumima\" umjesto ovoga.)",
     "noSets": "bez setova",
     "progress": "Napredak",
+    "progressOnePoint": "Ova vježba ima jedan trening: e1RM {{e1rm}} ({{date}}). Graf se pojavi nakon drugog.",
     "powerliftingTotal": "Powerlifting total",
     "lifts": {
       "squat": "Čučanj",
