@@ -592,7 +592,6 @@
   },
   "dashboard": {
     "workoutToday": "Trening danas",
-    "workoutFallbackName": "Trening",
     "noWorkoutToday": "Danas još nema treninga.",
     "startWorkout": "Započni trening",
     "continueWorkout": "Nastavi trening",

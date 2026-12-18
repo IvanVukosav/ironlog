@@ -93,7 +93,7 @@ function Calendar() {
 
   const kg = (value) => `${formatNumber(value, language, { maxDecimals: 1 })} kg`;
   const cm = (value) => `${formatNumber(value, language, { maxDecimals: 1 })} cm`;
-  const workoutName = (workout) => workout.name || t("dashboard.workoutFallbackName");
+  const workoutName = (workout) => workout.name || t("log.untitledWorkout");
   const measurementsSummary = (entry) =>
     MEASUREMENT_FIELDS.filter((field) => entry[field] !== null && entry[field] !== undefined)
       .map((field) => `${t(`calendar.measurementFields.${field}`)} ${cm(entry[field])}`)

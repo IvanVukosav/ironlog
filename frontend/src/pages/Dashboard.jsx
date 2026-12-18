@@ -336,9 +336,7 @@ function Dashboard() {
               <>
                 <div className={styles.todayHeading}>
                   {isTodayPlan && <span className={styles.programChip}>{t("plan.chip")}</span>}
-                  <p className={styles.todayName}>
-                    {workout.name || t("dashboard.workoutFallbackName")}
-                  </p>
+                  <p className={styles.todayName}>{workout.name || t("log.untitledWorkout")}</p>
                   <p className={styles.dim}>{workoutMeta}</p>
                 </div>
                 {workoutExercises.length > 0 && (
@@ -511,9 +509,7 @@ function Dashboard() {
                   to={logLink(day.key)}
                   className={styles.dayLink}
                   aria-label={`${formatWeekdayDate(day.date, language)}: ${
-                    day.trained
-                      ? day.name || t("dashboard.workoutFallbackName")
-                      : t("dashboard.restDay")
+                    day.trained ? day.name || t("log.untitledWorkout") : t("dashboard.restDay")
                   }`}
                   aria-current={day.isToday ? "date" : undefined}
                 >
@@ -719,7 +715,7 @@ function Dashboard() {
                   <Link className={styles.listRow} to={logLink(dateKeyOf(new Date(recent.date)))}>
                     <span className={styles.listMain}>
                       <span className={styles.listName}>
-                        {recent.name || t("dashboard.workoutFallbackName")}
+                        {recent.name || t("log.untitledWorkout")}
                       </span>
                       <span className={styles.dim}>{dayLabel(recent.date)}</span>
                     </span>

@@ -44,9 +44,7 @@ function RepeatWorkoutSheet({
               onClick={() => onPick(workout)}
             >
               <span className={styles.top}>
-                <span className={styles.name}>
-                  {workout.name || t("dashboard.workoutFallbackName")}
-                </span>
+                <span className={styles.name}>{workout.name || t("log.untitledWorkout")}</span>
                 <span className={styles.date}>{dayLabel(workout.date)}</span>
               </span>
               <span className={styles.detail}>

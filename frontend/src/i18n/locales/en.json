@@ -584,7 +584,6 @@
   },
   "dashboard": {
     "workoutToday": "Today's workout",
-    "workoutFallbackName": "Workout",
     "noWorkoutToday": "No workout today yet.",
     "startWorkout": "Start workout",
     "continueWorkout": "Continue workout",
