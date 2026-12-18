@@ -64,7 +64,8 @@ function WorkoutStatus({
               isRunning || isFinished ? styles.clock : `${styles.clock} ${styles.clockIdle}`
             }
           >
-            {formatClock(elapsedMs(workout, now))}
+            {/* Finished without the clock ever running: no length to show, as in the summary. */}
+            {isFinished && !isStarted ? "—" : formatClock(elapsedMs(workout, now))}
           </span>
         </div>
         <div className={styles.progress}>
